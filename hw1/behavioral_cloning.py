@@ -5,6 +5,7 @@ import tensorflow as tf
 import numpy as np
 import gym
 import os
+import random
 
 def tf_reset():
     try:
@@ -21,25 +22,36 @@ def main():
                     help='dataset to train on')
     args = parser.parse_args()
 
-    with open(os.path.join('expert_data_train', args.dataset + '.pkl'), 'rb') as f:
+    with open(os.path.join('expert_data', args.dataset + '.pkl'), 'rb') as f:
         data = pickle.loads(f.read())
+
     actions = data['actions']
     observations = data['observations']
+    #print("#debug actions: ", actions)
+    #print("#debug observations: ", observations)
+
 
     input_len = len(observations[0])
-    output_len = len(actions[0][0])
+    output_len = len(actions[0])
+    #print("#debug input_len: " , input_len)
+    #print("#debug output_len: ", output_len)
 
     #print("#debug observations: ", len(observations[2]))
     #print("#debug actions", len(actions[1][0]))
     #print("#debug action: ", actions[1])
 
     # choose nodes per hidden layer
-    if args.dataset == 'Humanoid-v2':
+    if args.dataset == 'Walker2d-v2' or args.dataset == 'HalfCheetah-v2':
+        neurons = 89
+    elif args.dataset == 'Reacher-v2' or args.dataset == 'Hopper-v2':
+        neurons = 93
+    elif args.dataset == 'Humanoid-v2':
         neurons = 24
     elif args.dataset == 'Ant-v2':
-        neurons = 50
+        neurons = 57
     else:
-        neurons = 65
+        print("#debug env not found")
+        exit()
 
     sess = tf_reset()
 
@@ -49,7 +61,6 @@ def main():
         output_ph = tf.placeholder(dtype=tf.float32, shape=[None,output_len])
 
         # create variables
-
         W0 = tf.get_variable(name='W0', shape=[input_len, neurons], initializer=tf.contrib.layers.xavier_initializer())
         b0 = tf.get_variable(name='b0', shape=[neurons], initializer=tf.constant_initializer(0.))
 
@@ -62,20 +73,17 @@ def main():
         W3 = tf.get_variable(name='W3', shape=[neurons, output_len], initializer=tf.contrib.layers.xavier_initializer())
         b3 = tf.get_variable(name='b3', shape=[output_len], initializer=tf.constant_initializer(0.))
 
-        #weights = [W0,W1,W2,W3]
-        #biases = [b0,b1,b2,b3]
-        #activations = [tf.nn.tanh, tf.nn.tanh, tf.nn.tanh, None]
-
         weights = [W0,W1,W3]
         biases = [b0,b1,b3]
-        activations = [tf.nn.tanh, tf.nn.tanh, None]
+        activations = [tf.nn.relu, tf.nn.relu, None]
 
         # create computation graph
         layer = input_ph
         for W, b, activation in zip(weights, biases, activations):
             layer = tf.matmul(layer, W) + b # multiply with weight matrix and add bias
             if activation is not None:
-                layer = activation(layer)   # apply non linearity
+                layer = tf.nn.dropout(activation(layer), rate=0.005)   # apply non linearity and dropout
+                #layer = activation(layer)
         output_pred = layer
 
         return input_ph, output_ph, output_pred
@@ -83,29 +91,45 @@ def main():
     input_ph, output_ph, output_pred = create_model()
 
     # create loss (mean squared error)
-    #mse = tf.reduce_mean(0.5 * tf.square(output_pred - output_ph))
-    mse = tf.square(output_pred - output_ph)
+    mse = tf.reduce_mean(0.5 * tf.square(output_pred - output_ph))
+    #mse = tf.square(output_pred - output_ph)
 
     # create optimizer (sgd)
-    opt = tf.train.AdamOptimizer().minimize(mse)
+    opt = tf.train.AdamOptimizer(learning_rate=1e-3).minimize(mse)
 
     # initialize variables
     sess.run(tf.global_variables_initializer())
     # create saver to save model variables
     saver = tf.train.Saver()
 
-    #var_name_list = [v.name for v in tf.trainable_variables()]
-    #print(var_name_list)
+    var_name_list = [v.name for v in tf.trainable_variables()]
+    #print("#debug var_name_list", var_name_list)
+
+    batch_size = 20
 
     # run training
-    for training_step in range(len(observations)):
-        input = np.array([observations[training_step]])
-        output = np.array(actions[training_step])
+    for training_step in range(12000):
+        #print("#debug tarining_step: ", training_step)
+        #indices = [random.randint(0,len(observations)) for x in range(batch_size-1)]
+        random_nums = [random.randint(0,len(observations)-1) for i in range(batch_size)]
+        obs = [observations[i] for i in random_nums]
+        out = [actions[i] for i in random_nums]
+        input = np.array(obs)#ervations[random.randint(0,len(observations))] for i in range(batch_size))
+        output = np.array(out)#ions[random.randint(0,len(observations))] for i in range(batch_size))
+
+        #for i in indices:
+        #    input.append(observations[i],axis=0)
+        #    output.append(actions[i], axis=0)
+        #input = np.array(observations[training_step:training_step+batch_size])
+        #output = np.array(actions[training_step:training_step+batch_size])
+
+        #print("#debug input: ", input)
+        #print("debug output:", output)
 
         # run optimizer and get mse
         _, mse_run = sess.run([opt,mse], feed_dict={input_ph:input, output_ph:output})
 
-        if training_step % 10000 == 0:
+        if training_step % 100 == 0:
             print("#debug training step: ", training_step, end=" ")
             print("mse: ", mse_run)
             saver.save(sess, 'model.ckpt')
@@ -140,7 +164,7 @@ def main():
         totalr += r
         steps += 1
         env.render()
-        if steps % 1 == 0: print("%i/%i"%(steps, max_steps))
+        #if steps % 1 == 0: print("%i/%i"%(steps, max_steps))
         if steps >= max_steps:
             break
     returns.append(totalr)
