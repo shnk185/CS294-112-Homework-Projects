@@ -50,16 +50,18 @@ def main():
             totalr = 0.
             steps = 0
             while not done:
-                #print("#debug obs: ", obs); [] print("#debug obs[None,:]", obs[None,:]) [[]]
+                #print("#debug obs: ", obs);
+                print("#debug obs none: ", obs[None, :])# [] print("#debug obs[None,:]", obs[None,:]) [[]]
                 action = policy_fn(obs[None,:])
+
                 #print("#debug action: ", action[0]) #[] real nums
                 observations.append(obs)
                 actions.append(action[0])
                 #print("#debug observations: ", observations)
                 #print("#debug actions: ", actions)
-                if i == 1:
-                    break
-                i=1
+                #if i == 1:
+                #    break
+                #i=1
                 obs, r, done, _ = env.step(action)
                 totalr += r
                 steps += 1
@@ -70,13 +72,13 @@ def main():
                     break
             returns.append(totalr)
 
-        print("#debug observations: ", observations)
-        print("#debug actions: ", actions)
-        print();print()
+        #print("#debug observations: ", observations)
+        #print("#debug actions: ", actions)
+        #print();print()
         print('returns', returns)
         print('mean return', np.mean(returns))
         print('std of return', np.std(returns))
-        print("#debug observations: {}".format(len(observations)))
+        #print("#debug observations: {}".format(len(observations)))
         expert_data = {'observations': np.array(observations),
                        'actions': np.array(actions)}
 

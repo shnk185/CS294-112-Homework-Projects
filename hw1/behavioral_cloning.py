@@ -6,6 +6,8 @@ import numpy as np
 import gym
 import os
 import random
+import matplotlib.pyplot as plt
+import load_policy
 
 def tf_reset():
     try:
@@ -20,11 +22,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('dataset', metavar='d', type=str,
                     help='dataset to train on')
+    parser.add_argument('question', metavar='q', type=str,
+                    help='question to find results for')
+    parser.add_argument('--expert_policy_file', type=str, default='Hopper-v2')
     args = parser.parse_args()
 
     with open(os.path.join('expert_data', args.dataset + '.pkl'), 'rb') as f:
         data = pickle.loads(f.read())
 
+    question = args.question
     actions = data['actions']
     observations = data['observations']
     #print("#debug actions: ", actions)
@@ -35,6 +41,10 @@ def main():
     output_len = len(actions[0])
     #print("#debug input_len: " , input_len)
     #print("#debug output_len: ", output_len)
+
+    # hyperparameters
+    max_fwd_passes = 4
+    max_training_steps = 12000
 
     #print("#debug observations: ", len(observations[2]))
     #print("#debug actions", len(actions[1][0]))
@@ -55,7 +65,8 @@ def main():
 
     sess = tf_reset()
 
-    def create_model():
+    # create computation graph
+    def create_model(dropout_rate):
         # create inputs
         input_ph = tf.placeholder(dtype=tf.float32, shape=[None,input_len])
         output_ph = tf.placeholder(dtype=tf.float32, shape=[None,output_len])
@@ -67,14 +78,11 @@ def main():
         W1 = tf.get_variable(name='W1', shape=[neurons, neurons], initializer=tf.contrib.layers.xavier_initializer())
         b1 = tf.get_variable(name='b1', shape=[neurons], initializer=tf.constant_initializer(0.))
 
-        #W2 = tf.get_variable(name='W2', shape=[neurons, neurons], initializer=tf.contrib.layers.xavier_initializer())
-        #b2 = tf.get_variable(name='b2', shape=[neurons], initializer=tf.constant_initializer(0.))
+        W2 = tf.get_variable(name='W2', shape=[neurons, output_len], initializer=tf.contrib.layers.xavier_initializer())
+        b2 = tf.get_variable(name='b2', shape=[output_len], initializer=tf.constant_initializer(0.))
 
-        W3 = tf.get_variable(name='W3', shape=[neurons, output_len], initializer=tf.contrib.layers.xavier_initializer())
-        b3 = tf.get_variable(name='b3', shape=[output_len], initializer=tf.constant_initializer(0.))
-
-        weights = [W0,W1,W3]
-        biases = [b0,b1,b3]
+        weights = [W0,W1,W2]
+        biases = [b0,b1,b2]
         activations = [tf.nn.relu, tf.nn.relu, None]
 
         # create computation graph
@@ -82,96 +90,269 @@ def main():
         for W, b, activation in zip(weights, biases, activations):
             layer = tf.matmul(layer, W) + b # multiply with weight matrix and add bias
             if activation is not None:
-                layer = tf.nn.dropout(activation(layer), rate=0.005)   # apply non linearity and dropout
-                #layer = activation(layer)
+                layer = tf.nn.dropout(activation(layer), rate=dropout_rate)   # apply non linearity and dropout
         output_pred = layer
 
         return input_ph, output_ph, output_pred
 
-    input_ph, output_ph, output_pred = create_model()
+    # define training
+    def train():
 
-    # create loss (mean squared error)
-    mse = tf.reduce_mean(0.5 * tf.square(output_pred - output_ph))
-    #mse = tf.square(output_pred - output_ph)
+        for training_step in range(max_training_steps):
+            #print("#debug training_step: ", training_step)
 
-    # create optimizer (sgd)
-    opt = tf.train.AdamOptimizer(learning_rate=1e-3).minimize(mse)
+            random_nums = [random.randint(0,len(observations)-1) for i in range(batch_size)]
+            obs = [observations[i] for i in random_nums]
+            out = [actions[i] for i in random_nums]
+            input = np.array(obs)
+            output = np.array(out)
 
-    # initialize variables
-    sess.run(tf.global_variables_initializer())
-    # create saver to save model variables
-    saver = tf.train.Saver()
+            #print("#debug input: ", input)
+            #print("debug output:", output)
 
-    var_name_list = [v.name for v in tf.trainable_variables()]
-    #print("#debug var_name_list", var_name_list)
+            # run optimizer and get mse
+            _, mse_run = sess.run([opt,mse], feed_dict={input_ph:input, output_ph:output})
 
-    batch_size = 20
+            if training_step % 1000 == 0:
+                print("#debug training step: ", training_step, end=" ")
+                print("mse: ", mse_run)
+                if training_step >= 10000:
+                    saver.save(sess, 'model.ckpt')
 
-    # run training
-    for training_step in range(12000):
-        #print("#debug tarining_step: ", training_step)
-        #indices = [random.randint(0,len(observations)) for x in range(batch_size-1)]
-        random_nums = [random.randint(0,len(observations)-1) for i in range(batch_size)]
-        obs = [observations[i] for i in random_nums]
-        out = [actions[i] for i in random_nums]
-        input = np.array(obs)#ervations[random.randint(0,len(observations))] for i in range(batch_size))
-        output = np.array(out)#ions[random.randint(0,len(observations))] for i in range(batch_size))
+    # define testing
+    def test():
+        sess = tf_reset()
 
-        #for i in indices:
-        #    input.append(observations[i],axis=0)
-        #    output.append(actions[i], axis=0)
-        #input = np.array(observations[training_step:training_step+batch_size])
-        #output = np.array(actions[training_step:training_step+batch_size])
+        # create the model
+        input_ph, output_ph, output_pred = create_model(0)
 
-        #print("#debug input: ", input)
-        #print("debug output:", output)
+        # restore the saved model
+        saver = tf.train.Saver()
+        saver.restore(sess, "model.ckpt")
 
-        # run optimizer and get mse
-        _, mse_run = sess.run([opt,mse], feed_dict={input_ph:input, output_ph:output})
+        import gym
+        env = gym.make(args.dataset)
+        max_steps = env.spec.timestep_limit
+        policy_observations = []
 
-        if training_step % 100 == 0:
-            print("#debug training step: ", training_step, end=" ")
-            print("mse: ", mse_run)
-            saver.save(sess, 'model.ckpt')
+        returns = []
+        for i in range(max_fwd_passes):
+            max_steps = env.spec.timestep_limit
+            obs = env.reset()
 
-    sess = tf_reset()
+            done = False
+            totalr = 0.
+            steps = 0
 
-    #from tensorflow.python import pywrap_tensorflow
+            while not done:
+                action = sess.run(output_pred, feed_dict={input_ph: obs[None,:]})
+                obs, r, done, _ = env.step(action)
+                policy_observations.append(obs)
+                totalr += r
+                steps += 1
 
-    #reader = pywrap_tensorflow.NewCheckpointReader('./model.ckpt')
-    #var_to_shape_map = reader.get_variable_to_shape_map()
-    #print(var_to_shape_map)
+                #env.render()
+                if steps >= max_steps:
+                    break
 
-    # create the model
-    input_ph, output_ph, output_pred = create_model()
+            if i % 100 == 0:
+                print("#debug iter i: ", i)
 
-    # restore the saved model
-    saver = tf.train.Saver()
-    saver.restore(sess, "model.ckpt")
+            returns.append(totalr)
+        #print(returns)
+        return policy_observations, returns
 
-    import gym
-    env = gym.make(args.dataset)
-    max_steps = env.spec.timestep_limit
+    if question == 'q1':
+        input_ph, output_ph, output_pred = create_model(0.005)
 
-    returns = []
-    obs = env.reset()
-    done = False
-    totalr = 0.
-    steps = 0
-    while not done:
-        action = sess.run(output_pred, feed_dict={input_ph: obs[None,:]})
-        obs, r, done, _ = env.step(action)
-        totalr += r
-        steps += 1
-        env.render()
-        #if steps % 1 == 0: print("%i/%i"%(steps, max_steps))
-        if steps >= max_steps:
-            break
-    returns.append(totalr)
+        # create loss (mean squared error)
+        mse = tf.reduce_mean(0.5 * tf.square(output_pred - output_ph))
 
-    print('returns', returns)
-    print('mean return', np.mean(returns))
-    print('std of return', np.std(returns))
+        # create optimizer (sgd)
+        opt = tf.train.AdamOptimizer(learning_rate=1e-3).minimize(mse)
+
+        # initialize variables
+        sess.run(tf.global_variables_initializer())
+
+        # create saver to save model variables
+        saver = tf.train.Saver()
+
+        batch_size = 20
+
+        train()
+
+        _, returns = test()
+        #print('returns', returns)
+        print('mean return', np.mean(returns))
+        print('std of return', np.std(returns))
+
+    elif question == 'q2':
+        result_mean = []
+        result_std = []
+        drop = 0
+        dropout_range = np.linspace(0,0.01,20)[:-1]
+
+        for dropout_rate in dropout_range:
+
+            sess = tf_reset()
+            input_ph, output_ph, output_pred = create_model(dropout_rate)
+
+            mse = tf.reduce_mean(0.5 * tf.square(output_pred - output_ph))
+
+            # create optimizer (sgd)
+            opt = tf.train.AdamOptimizer(learning_rate=1e-3).minimize(mse)
+
+            # initialize variables
+            sess.run(tf.global_variables_initializer())
+
+            # create saver to save model variables
+            saver = tf.train.Saver()
+
+            drop+=1
+            batch_size = 20
+
+            print("#debug drop: ", drop)
+
+            train()
+            _, result = test()
+            result_mean.append(np.mean(result))
+            result_std.append(np.std(result))
+
+        dropout_rate = dropout_range
+
+        print("#debug means: ", result_mean)
+        print("#debug std: ", result_std)
+        print("#best mean: index: ", max(result_mean), result_mean.index(max(result_mean)))
+
+        plt.errorbar(dropout_rate, result_mean, result_std, linestyle='-', marker='o')
+        plt.show()
+
+    # DAgger
+    # train policy and plot result (mean and std)
+    # Run policy to get observations only
+    # query expert policy to get correct actions
+    # aggregate this dataset
+
+    elif question == 'q3':
+        # global vars
+        global observations
+        global actions
+
+        print('loading and building expert policy')
+        policy_fn = load_policy.load_policy(args.expert_policy_file)
+        print('loaded and built')
+
+        sess = tf_reset()
+        input_ph, output_ph, output_pred = create_model(0.005)
+
+        mse = tf.reduce_mean(0.5 * tf.square(output_pred - output_ph))
+
+        # create optimizer (sgd)
+        opt = tf.train.AdamOptimizer(learning_rate=1e-3).minimize(mse)
+
+        # initialize variables
+        sess.run(tf.global_variables_initializer())
+        # create saver to save model variables
+        saver = tf.train.Saver()
+
+        batch_size = 20
+        result_mean_dAgger = []
+        result_std_dAgger = []
+
+        for dAgger_iter in range(100):
+            # train neural net and get back observations
+            train()
+            policy_observations, result = test()
+            result_mean_dAgger.append(np.mean(result))
+            result_std_dAgger.append(np.std(result))
+            #print("#debug len(policy_observations): ", len(policy_observations))
+
+            # aggregate the observations
+            #print("#debug: ", end=" ")
+            #print("#debug policy_observations: ", policy_observations)
+            #print(policy_fn(policy_observations[0]))
+            #print("#debug len(obs): ", len(observations))
+
+            observations = np.vstack((observations, policy_observations))
+            #print("#debug len(obs): ", len(observations))
+            #print("#debug observations: ", observations)
+
+            #print("#debug policy_observations: ", policy_observations[0])
+            print("#debug policy_action: ", policy_fn([policy_observations[0]]))
+
+            expert_policy_actions = None #np.array([ policy_fn([x]) for x in policy_observations])
+            #print("#debug expert_policy_actions: ", expert_policy_actions)
+            #print("#debug len(expert_policy_actions): ", len(expert_policy_actions))
+            actions = np.vstack((actions, expert_policy_actions))
+
+        print("#debug means: ", result_mean_dAgger)
+        print("#debug std: ", result_std_dAgger)
+        print("#best mean: index: ", max(result_mean_dAgger), result_mean.index(max(result_mean_dAgger)))
+        epochs = [int(x) for x in range(1,100)]
+        plt.errorbar(epochs, result_mean_dAgger, result_std_dAgger, linestyle='-', marker='o', label='DAgger policy')
+        plt.show()
+
+        """
+        # normal bc
+        sess = tf_reset()
+        input_ph, output_ph, output_pred = create_model(dropout_rate)
+
+        mse = tf.reduce_mean(0.5 * tf.square(output_pred - output_ph))
+        #mse = tf.square(output_pred - output_ph)
+
+        # create optimizer (sgd)
+        opt = tf.train.AdamOptimizer(learning_rate=1e-3).minimize(mse)
+
+        # initialize variables
+        sess.run(tf.global_variables_initializer())
+        # create saver to save model variables
+        saver = tf.train.Saver()
+
+        batch_size = 20
+        result_mean_bc = []
+        result_std_bc = []
+
+        for bc_iter in range(100):
+            _, result = train()
+            result_mean_bc.append(np.mean(result))
+            result_std_bc.append(np.std(result))
+
+        print("#debug means: ", result_mean_bc)
+        print("#debug std: ", result_std_bc)
+        print("#best mean: index: ", max(result_mean_bc), result_mean.index(max(result_mean_bc)))
+        plt.errorbar(epochs, result_mean_dAgger, result_std_dAgger, linestyle='-', marker='o', label='Behavioral cloning policy')
+        #plt.show()
+
+
+        # expert policy
+        expert_return = []
+        expert_std = [0 for i in range(100)]
+        for i in range(100):
+            obs = env.reset()
+            done = False
+            totalr = 0.
+            steps = 0
+            while not done:
+                #print("#debug obs: ", obs); [] print("#debug obs[None,:]", obs[None,:]) [[]]
+                action = policy_fn(obs[None,:])
+                #print("#debug action: ", action[0]) #[] real nums
+                #print("#debug observations: ", observations)
+                #print("#debug actions: ", actions)
+
+                obs, r, done, _ = env.step(action)
+                totalr += r
+                steps += 1
+                if steps % 100 == 0: print("%i/%i"%(steps, max_steps))
+                if steps >= max_steps:
+                    break
+            expert_return.append(totalr)
+        plt.errorbar(epochs, result_mean_dAgger, result_std_dAgger, linestyle='-', marker='o', label='Expert policy')
+        plt.show()
+"""
+
+    #print('returns', returns)
+    #print('mean return', np.mean(returns))
+    #print('std of return', np.std(returns))
 
 if __name__ == '__main__':
     main()
