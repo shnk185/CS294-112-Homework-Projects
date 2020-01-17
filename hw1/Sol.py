@@ -21,22 +21,27 @@ class BehavioralCloning(object):
         self.neurons = {'Walker2d-v2':89, 'HalfCheetah-v2':89, 'Reacher-v2':93,
                         'Hopper-v2':93, 'Humanoid-v2':24, 'Ant-v2':57}
         self.agent_neurons = self.neurons[agent]
+        self.mode = mode
         self.dropout = {'train':0.005, 'test':0}
-        self.mode_dropout = self.dropout[mode]
+        self.mode_dropout = self.dropout[self.mode]
         self.size = 1e5
 
     def get_data(self):
-        with tf.name_scope('data'):
-            train_data = utils.get_data(self.agent, 1, self.batch_size)
+        if self.mode == 'train':
+            with tf.name_scope('data'):
+                train_data = utils.get_data(self.agent, 1, self.batch_size)
 
-            iterator = tf.data.Iterator.from_structure(train_data.output_types,
+                iterator = tf.data.Iterator.from_structure(train_data.output_types,
                                                     train_data.output_shapes)
-            self.input, self.output = iterator.get_next() # input shape and output shape is (,dim)
+                self.input, self.output = iterator.get_next() # input shape and output shape is (,dim)
 
-            self.train_init = iterator.make_initializer(train_data)
+                self.train_init = iterator.make_initializer(train_data)
 
-            self.input_len = self.input.get_shape()[1]
-            self.output_len = self.output.get_shape()[1]
+                self.input_len = self.input.get_shape()[1]
+                self.output_len = self.output.get_shape()[1]
+        elif self.mode == 'test':
+            self.input = tf.placeholder(dtype=tf.float32, shape=[None, self.input_len])
+            self.output = tf.placeholder(dtype=tf.float32, shape=[None, self.output_len])
 
     def inference(self):
         with tf.name_scope('inference'):
@@ -72,6 +77,7 @@ class BehavioralCloning(object):
         self.loss()
         self.optimize()
         self.summary()
+
 
     def train_one_epoch(self, sess, saver, init, writer, epoch, step):
         start_time = time.time()
@@ -119,6 +125,50 @@ class BehavioralCloning(object):
 
         writer.close()
 
+    def test(self, args_dataset, num_rollouts):
+        tf.reset_default_graph()
+        self.mode = 'test'
+        self.get_data()
+        self.inference()
+
+        with tf.Session() as sess:
+            saver = tf.train.Saver()
+            ckpt = tf.train.get_checkpoint_state(os.path.dirname('checkpoints/walk/checkpoint'))
+            if ckpt and ckpt.model_checkpoint_path:
+                saver.restore(sess, ckpt.model_checkpoint_path)
+
+            import gym
+            env = gym.make(args_dataset)
+            max_steps = env.spec.timestep_limit
+            policy_observations = []
+
+            returns =[]
+            for i in range(num_rollouts):
+                max_steps = env.spec.timestep_limit
+                obs = env.reset()
+
+                done = False
+                totalr = 0.
+                steps = 0
+
+                while not done:
+                    action = sess.run([self.dense2], feed_dict={self.input: obs[None, :]})
+                    #print("#debug action shape: ", np.asarray(action).shape)
+                    obs, r, done, _ = env.step(np.asarray(action))
+                    policy_observations.append(obs)
+                    totalr += r
+                    steps += 1
+
+                    if steps >= max_steps:
+                        break
+
+                if i % 20 == 0:
+                    print("#debug iter i: ", i)
+                returns.append(totalr)
+
+            return policy_observations, returns
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('dataset', metavar='d', type=str,
@@ -128,4 +178,15 @@ if __name__ == '__main__':
     model = BehavioralCloning(args.dataset, 'train')
     model.build()
     print("#debug model built!")
-    model.train(100)
+    model.train(1)
+    rollouts = 10
+    result_mean=[]
+    result_std=[]
+    for i in range(30):
+        _, result = model.test(args.dataset, rollouts)
+        result_mean.append(np.mean(result))
+        result_std.append(np.std(result))
+
+    print("#debug means: ", result_mean)
+    print("#debug std: ", result_std)
+    print("#best mean: index: ", max(result_mean), result_mean.index(max(result_mean)))
