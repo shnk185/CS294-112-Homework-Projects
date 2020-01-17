@@ -32,58 +32,63 @@ def main():
     policy_fn = load_policy.load_policy(args.expert_policy_file)
     print('loaded and built')
 
+    # tensorflow session started
     with tf.Session():
+        # initialize any new variables
         tf_util.initialize()
 
+        # import gym, make env and set max timesteps (supplied or from spec)
         import gym
         env = gym.make(args.envname)
         max_steps = args.max_timesteps or env.spec.timestep_limit
-        #print("#debug observation_space:", env.observation_space)
-        #print("#debug action_space: ", env.action_space)
+
+
         returns = []
         observations = []
         actions = []
+        # repeat for num_rollouts
         for i in range(args.num_rollouts):
+
             print('iter', i)
-            obs = env.reset()
+            # reset env at start of rollout
+            obs = env.reset() # numpy ndarrray of shape (dim,)
+
             done = False
             totalr = 0.
             steps = 0
-            while not done:
-                #print("#debug obs: ", obs);
-                print("#debug obs none: ", obs[None, :])# [] print("#debug obs[None,:]", obs[None,:]) [[]]
-                action = policy_fn(obs[None,:])
 
-                #print("#debug action: ", action[0]) #[] real nums
+            # acc to env or max timesteps
+            while not done:
+                # we don't know the no of rows, but we supply all cols
+                action = policy_fn(obs[None,:]) # numpy ndarray of shape (1, dim2) or (?, dim2)
+
                 observations.append(obs)
-                actions.append(action[0])
-                #print("#debug observations: ", observations)
-                #print("#debug actions: ", actions)
-                #if i == 1:
-                #    break
-                #i=1
+                actions.append(action)
+                # run the action chosen by expert policy in env
                 obs, r, done, _ = env.step(action)
+
                 totalr += r
                 steps += 1
+                # render if necessary
                 if args.render:
                     env.render()
+
                 if steps % 100 == 0: print("%i/%i"%(steps, max_steps))
                 if steps >= max_steps:
                     break
+
             returns.append(totalr)
 
-        #print("#debug observations: ", observations)
-        #print("#debug actions: ", actions)
-        #print();print()
+        print("#debug len obs: ", len(observations))
         print('returns', returns)
         print('mean return', np.mean(returns))
         print('std of return', np.std(returns))
-        #print("#debug observations: {}".format(len(observations)))
+
         expert_data = {'observations': np.array(observations),
                        'actions': np.array(actions)}
 
-        """with open(os.path.join('expert_data', args.envname + '.pkl'), 'wb') as f:
-            pickle.dump(expert_data, f, pickle.HIGHEST_PROTOCOL)"""
+        with open(os.path.join('expert_data', args.envname + '.pkl'), 'wb') as f:
+            pickle.dump(expert_data, f, pickle.HIGHEST_PROTOCOL)
 
 if __name__ == '__main__':
     main()

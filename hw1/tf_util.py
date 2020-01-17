@@ -88,10 +88,13 @@ def make_session(num_cpu):
 
 ALREADY_INITIALIZED = set()
 def initialize():
+    """
+    Used to initialize any new variables that may have been created
+    List of initialized variables is kept in a set
+    """
     new_variables = set(tf.all_variables()) - ALREADY_INITIALIZED
     get_session().run(tf.initialize_variables(new_variables))
     ALREADY_INITIALIZED.update(new_variables)
-
 
 def eval(expr, feed_dict=None):
     if feed_dict is None: feed_dict = {}

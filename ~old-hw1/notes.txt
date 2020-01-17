@@ -1,0 +1,12 @@
+Data size for training ~100k
+Hidden layers 3 of ~size of neuron
+no of weights = N/10 ~10k
+
+Params for envs:
+Name      action_space    observation_space       neurons chosen    weights(approx) (N/10)
+Walker99554    6               17                       89                (17*65)+(65*65) + (65*6)
+Reacher100k  2               11                       93                 (11*65)+(65*65) + (65*65) + (65*2)
+Humanoid100k  17              376                      24                (376*24)+(24*24) + (24*24) + (24*17)
+HalfC 100k    6               17                       89                 (17*65)+(65*65) + (65*65) + (65*6)
+Ant 99,229       8               111                    57                (111*50)+(50*50) + (50*50) + (50*8)
+Hopper 100k    3               11                       93                 (11*65)+(65*65) + (65*65) + (65*3)

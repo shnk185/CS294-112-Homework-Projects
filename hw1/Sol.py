@@ -1,0 +1,131 @@
+import os
+os.environ['TF_CPP_MIN_LOG_LEVEL']='2'
+import time
+import argparse
+
+import numpy as np
+import tensorflow as tf
+from math import ceil
+
+import utils
+
+
+class BehavioralCloning(object):
+
+    def __init__(self, agent, mode):
+        self.lr = 1e-3
+        self.gstep = tf.get_variable('gstep', dtype=tf.int32, initializer=tf.constant(0))
+        self.batch_size = 100
+        self.skip_step = 2000
+        self.agent = agent
+        self.neurons = {'Walker2d-v2':89, 'HalfCheetah-v2':89, 'Reacher-v2':93,
+                        'Hopper-v2':93, 'Humanoid-v2':24, 'Ant-v2':57}
+        self.agent_neurons = self.neurons[agent]
+        self.dropout = {'train':0.005, 'test':0}
+        self.mode_dropout = self.dropout[mode]
+        self.size = 1e5
+
+    def get_data(self):
+        with tf.name_scope('data'):
+            train_data = utils.get_data(self.agent, 1, self.batch_size)
+
+            iterator = tf.data.Iterator.from_structure(train_data.output_types,
+                                                    train_data.output_shapes)
+            self.input, self.output = iterator.get_next() # input shape and output shape is (,dim)
+
+            self.train_init = iterator.make_initializer(train_data)
+
+            self.input_len = self.input.get_shape()[1]
+            self.output_len = self.output.get_shape()[1]
+
+    def inference(self):
+        with tf.name_scope('inference'):
+            dense0 = utils.dense(self.input, self.input_len,
+                                self.agent_neurons, 0, 'dense0')
+            relu0 = tf.nn.relu(dense0)
+            dropout0 = tf.nn.dropout(relu0, rate=self.mode_dropout) # shape (batch, neurs)
+
+            dense1 = utils.dense(dropout0, self.agent_neurons, self.agent_neurons,
+                                1, 'dense1')
+            relu1 = tf.nn.relu(dense1)
+            dropout1 = tf.nn.dropout(relu1, rate=self.mode_dropout) # shape (batch, neurs)
+
+            self.dense2 = utils.dense(dropout1, self.agent_neurons, self.output_len,
+                                2, 'dense2')    # shape (batch, output_dim)
+
+    def loss(self):
+        with tf.name_scope('loss'):
+            self.loss = tf.reduce_mean(tf.reduce_sum(tf.square(self.dense2 - self.output), axis=1))
+
+    def optimize(self):
+        self.opt = tf.train.AdamOptimizer(self.lr).minimize(self.loss,
+                                                            global_step=self.gstep)
+
+    def summary(self):
+        with tf.name_scope('summaries'):
+            tf.summary.scalar('loss', self.loss)
+            self.summary_op = tf.summary.merge_all()
+
+    def build(self):
+        self.get_data()
+        self.inference()
+        self.loss()
+        self.optimize()
+        self.summary()
+
+    def train_one_epoch(self, sess, saver, init, writer, epoch, step):
+        start_time = time.time()
+        sess.run(init)
+        total_loss = 0
+        n_batches = ceil(self.size/self.batch_size)
+
+        try:
+            while True:
+                _, l, s = sess.run([self.opt, self.loss, self.summary_op])
+                writer.add_summary(s, global_step=step)
+
+                if (step + 1) % self.skip_step == 0:
+                    print('Loss at step {0}: {1}'.format(step, l))
+
+                step += 1
+                total_loss += l
+        except tf.errors.OutOfRangeError:
+            pass
+
+        saver.save(sess, 'checkpoints/walk/walk', step)
+        print('Average loss at epoch {0}:{1}'.format(epoch, total_loss/n_batches))
+        print('Took: {0} seconds'.format(time.time() - start_time))
+
+        return step
+
+
+    def train(self, n_epochs):
+        utils.safe_mkdir('checkpoints')
+        utils.safe_mkdir('checkpoints/walk')
+        writer = tf.summary.FileWriter('./graphs/walk', tf.get_default_graph())
+
+        with tf.Session() as sess:
+            sess.run(tf.global_variables_initializer())
+            saver = tf.train.Saver()
+
+            ckpt = tf.train.get_checkpoint_state(os.path.dirname('checkpoints/walk/checkpoint'))
+            if ckpt and ckpt.model_checkpoint_path:
+                saver.restore(sess, ckpt.model_checkpoint_path)
+
+            step = self.gstep.eval()
+
+            for epoch in range(n_epochs):
+                step = self.train_one_epoch(sess, saver, self.train_init, writer, epoch, step)
+
+        writer.close()
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('dataset', metavar='d', type=str,
+                        help='dataset to train on')
+    args = parser.parse_args()
+
+    model = BehavioralCloning(args.dataset, 'train')
+    model.build()
+    print("#debug model built!")
+    model.train(100)
