@@ -6,6 +6,7 @@ import argparse
 import numpy as np
 import tensorflow as tf
 from math import ceil
+import matplotlib.pyplot as plt
 
 import utils
 
@@ -27,6 +28,7 @@ class BehavioralCloning(object):
         self.size = 1e5
 
     def get_data(self):
+        # use tf.data when training
         if self.mode == 'train':
             with tf.name_scope('data'):
                 train_data = utils.get_data(self.agent, 1, self.batch_size)
@@ -39,6 +41,7 @@ class BehavioralCloning(object):
 
                 self.input_len = self.input.get_shape()[1]
                 self.output_len = self.output.get_shape()[1]
+        # use placeholders when testing
         elif self.mode == 'test':
             self.input = tf.placeholder(dtype=tf.float32, shape=[None, self.input_len])
             self.output = tf.placeholder(dtype=tf.float32, shape=[None, self.output_len])
@@ -77,7 +80,6 @@ class BehavioralCloning(object):
         self.loss()
         self.optimize()
         self.summary()
-
 
     def train_one_epoch(self, sess, saver, init, writer, epoch, step):
         start_time = time.time()
@@ -125,8 +127,13 @@ class BehavioralCloning(object):
 
         writer.close()
 
-    def test(self, args_dataset, num_rollouts):
-        tf.reset_default_graph()
+    def test(self, args_dataset, n_rollouts):
+        """
+        Defines the testing of the trained policy
+        Need to change the mode so that placeholders are used for input
+        and dropout is set to zero for inference
+        """
+        # as in testing mode, need only 2 stages
         self.mode = 'test'
         self.get_data()
         self.inference()
@@ -143,7 +150,8 @@ class BehavioralCloning(object):
             policy_observations = []
 
             returns =[]
-            for i in range(num_rollouts):
+
+            for i in range(n_rollouts):
                 max_steps = env.spec.timestep_limit
                 obs = env.reset()
 
@@ -173,20 +181,52 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('dataset', metavar='d', type=str,
                         help='dataset to train on')
+    parser.add_argument('question', metavar='q', type=str,
+                        help='question to solve')
     args = parser.parse_args()
 
-    model = BehavioralCloning(args.dataset, 'train')
-    model.build()
-    print("#debug model built!")
-    model.train(1)
-    rollouts = 10
-    result_mean=[]
-    result_std=[]
-    for i in range(30):
-        _, result = model.test(args.dataset, rollouts)
-        result_mean.append(np.mean(result))
-        result_std.append(np.std(result))
+    if args.question == 's2q2' or 's2q3':
+        model = BehavioralCloning(args.dataset, 'train')
+        model.build()
+        print("#debug model built!")
 
-    print("#debug means: ", result_mean)
-    print("#debug std: ", result_std)
-    print("#best mean: index: ", max(result_mean), result_mean.index(max(result_mean)))
+
+    if args.question == 's2q2':
+        model.train(50)
+        result_mean=[]
+        result_std=[]
+
+        _, result = model.test(args.dataset, n_rollouts=300)
+        print("#debug: raw result: ", result)
+        result_mean = np.mean(result)
+        result_std = np.std(result)
+
+        print("#debug means: ", result_mean)
+        print("#debug std: ", result_std)
+        print("#best mean: index: ", max(result), result.index(max(result)))
+
+    if args.question == 's2q3':
+        means = []
+        stds = []
+        n_rollouts = 30
+        for i in range(1,100):
+            model.train(1)
+            result_mean =[]
+            result_std= []
+
+            _, result = model.test(args.dataset, n_rollouts)
+
+            result_mean = np.mean(result)
+            result_std = np.std(result)
+            print("Average Reward at epoch {}: {}".format(i, result_mean))
+            print("Standard Deviation at epoch {}: {}".format(i,result_std))
+            print("#best result: index: ", max(result), result.index(max(result)))
+
+            means.append(result_mean)
+            stds.append(result_std)
+
+        plt.errorbar([x for x in range(1,100)], means, stds, linestyle='-', marker='o')
+        plt.xlabel("Training epochs")
+        plt.ylabel("Reward (mean of {} rollouts)".format(n_rollouts))
+        plt.title("Variation of Reward with training epochs \n for {}".format(args.dataset))
+        plt.show()
