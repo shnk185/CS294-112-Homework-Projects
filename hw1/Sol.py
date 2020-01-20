@@ -13,7 +13,7 @@ import utils
 
 class BehavioralCloning(object):
 
-    def __init__(self, agent, mode):
+    def __init__(self, agent, mode, method):
         self.lr = 1e-3
         self.gstep = tf.get_variable('gstep', dtype=tf.int32, initializer=tf.constant(0))
         self.batch_size = 100
@@ -23,6 +23,7 @@ class BehavioralCloning(object):
                         'Hopper-v2':93, 'Humanoid-v2':24, 'Ant-v2':57}
         self.agent_neurons = self.neurons[agent]
         self.mode = mode
+        self.method = method
         self.dropout = {'train':0.005, 'test':0}
         self.mode_dropout = self.dropout[self.mode]
         self.size = 1e5
@@ -31,7 +32,7 @@ class BehavioralCloning(object):
         # use tf.data when training
         if self.mode == 'train':
             with tf.name_scope('data'):
-                train_data = utils.get_data(self.agent, 1, self.batch_size)
+                train_data = utils.get_data(self.agent, 1, self.batch_size, self.method)
 
                 iterator = tf.data.Iterator.from_structure(train_data.output_types,
                                                     train_data.output_shapes)
@@ -160,6 +161,7 @@ class BehavioralCloning(object):
                 steps = 0
 
                 while not done:
+                    #print("#debug obs shape: ", np.asarray(obs[None, :]).shape)
                     action = sess.run([self.dense2], feed_dict={self.input: obs[None, :]})
                     #print("#debug action shape: ", np.asarray(action).shape)
                     obs, r, done, _ = env.step(np.asarray(action))
@@ -185,14 +187,14 @@ if __name__ == '__main__':
                         help='question to solve')
     args = parser.parse_args()
 
-    if args.question == 's2q2' or 's2q3':
-        model = BehavioralCloning(args.dataset, 'train')
+    if args.question in ['s2q2', 's2q3']:
+        model = BehavioralCloning(args.dataset, 'train', 'BehavioralCloning')
         model.build()
         print("#debug model built!")
 
 
     if args.question == 's2q2':
-        model.train(50)
+        model.train(40)
         result_mean=[]
         result_std=[]
 
@@ -230,3 +232,30 @@ if __name__ == '__main__':
         plt.ylabel("Reward (mean of {} rollouts)".format(n_rollouts))
         plt.title("Variation of Reward with training epochs \n for {}".format(args.dataset))
         plt.show()
+
+    if args.question == 's3q1':
+        model = BehavioralCloning(args.dataset, 'train', 'DAgger')
+        model.build()
+        print("#debug model built!")
+        n_rollouts = 1000
+        means =[]
+        stds = []
+        for i in range(1,100):
+            model.train(1)
+            result_mean = []
+            resul_std = []
+
+            if i % 2 == 0:
+                observations, result = model.test(args.dataset, n_rollouts)
+                result_mean = np.mean(result)
+                result_std = np.std(result)
+                print("Average Reward at epoch {}: {}".format(i, result_mean))
+                print("Standard Deviation at epoch {}: {}".format(i,result_std))
+                print("#best result: index: ", max(result), result.index(max(result)))
+
+                means.append(result_mean)
+                stds.append(result_std)
+
+
+                utils.augment_data(observations, args.dataset)
+                model.get_data()
