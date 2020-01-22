@@ -21,6 +21,10 @@ def load_data(filename, method):
         actions = data['actions'][:,0,:]   # numpy ndarray shape (dataset, 1, dim) float32
         observations = data['observations'] # numpy ndarray shape (dataset, dim2) float32
 
+        #print("#debug len dataset: ", observations.shape)
+        print("#debug shape obs: ", observations.shape)
+        print("#debug shape actions: ", actions.shape)
+
         return (np.asarray(observations, dtype=np.float32), np.asarray(actions, dtype=np.float32))
 
 def get_data(filename, shuffle, batch_size, method):
@@ -58,10 +62,14 @@ def augment_data(observations, filename):
         actions_all = data['actions']
         observations_all = data['observations']
 
+        print("#debug loaded obs dims: ", observations_all.shape)
+        print("#debug loaded actions dims: ", actions_all.shape)
+
     print('loading and building expert policy')
     policy_fn = load_policy.load_policy(os.path.join('experts', filename + '.pkl'))
     print('loaded and built')
 
+    print("#debug finding expert actions")
     actions = []
     with tf.Session():
         for i in observations:
@@ -72,14 +80,20 @@ def augment_data(observations, filename):
             act = policy_fn(np.transpose([obs]))[0,:]
             actions.append([act])
             #actions.append(policy_fn(np.transpose([obs])))
+    print("#debug actions found!")
 
-
+    print("#debug found actions shape: ", np.array(actions).shape)
     #print('#debug actions: ', actions)
     #print("#debug actions shape: ", np.asarray(actions).shape)
     #print('#debug actions_all: ', actions_all)
     #print("debug actions_all shape: ", np.asarray(actions_all).shape)
 
     actions_all = np.append(actions_all, actions, axis=0)
+    observations_all = np.append(observations_all, observations, axis=0)
+
+    print("#debug final obs dims: ", observations_all.shape)
+    print("#debug final actions dims: ", actions_all.shape)
+
     #print('#debug actions_all: ', actions_all)
     #print("debug actions_all shape: ", np.asarray(actions_all).shape)
 
@@ -88,3 +102,5 @@ def augment_data(observations, filename):
 
     with open(os.path.join('expert_data_augment', filename + '.pkl'), 'wb') as f:
         pickle.dump(expert_data, f, pickle.HIGHEST_PROTOCOL)
+
+    print("#debug file written")

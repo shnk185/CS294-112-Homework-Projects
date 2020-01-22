@@ -26,9 +26,9 @@ class BehavioralCloning(object):
         self.method = method
         self.dropout = {'train':0.005, 'test':0}
         self.mode_dropout = self.dropout[self.mode]
-        self.size = 1e5
+        #self.size = 1e5
 
-    def get_data(self):
+    def _get_data(self):
         # use tf.data when training
         if self.mode == 'train':
             with tf.name_scope('data'):
@@ -47,7 +47,7 @@ class BehavioralCloning(object):
             self.input = tf.placeholder(dtype=tf.float32, shape=[None, self.input_len])
             self.output = tf.placeholder(dtype=tf.float32, shape=[None, self.output_len])
 
-    def inference(self):
+    def _inference(self):
         with tf.name_scope('inference'):
             dense0 = utils.dense(self.input, self.input_len,
                                 self.agent_neurons, 0, 'dense0')
@@ -62,31 +62,32 @@ class BehavioralCloning(object):
             self.dense2 = utils.dense(dropout1, self.agent_neurons, self.output_len,
                                 2, 'dense2')    # shape (batch, output_dim)
 
-    def loss(self):
+    def _loss(self):
         with tf.name_scope('loss'):
             self.loss = tf.reduce_mean(tf.reduce_sum(tf.square(self.dense2 - self.output), axis=1))
 
-    def optimize(self):
-        self.opt = tf.train.AdamOptimizer(self.lr).minimize(self.loss,
+    def _optimize(self):
+        with tf.variable_scope('optimizer', reuse=tf.AUTO_REUSE) as scope:
+            self.opt = tf.train.AdamOptimizer(self.lr).minimize(self.loss,
                                                             global_step=self.gstep)
 
-    def summary(self):
+    def _summary(self):
         with tf.name_scope('summaries'):
             tf.summary.scalar('loss', self.loss)
             self.summary_op = tf.summary.merge_all()
 
     def build(self):
-        self.get_data()
-        self.inference()
-        self.loss()
-        self.optimize()
-        self.summary()
+        self._get_data()
+        self._inference()
+        self._loss()
+        self._optimize()
+        self._summary()
 
     def train_one_epoch(self, sess, saver, init, writer, epoch, step):
         start_time = time.time()
         sess.run(init)
         total_loss = 0
-        n_batches = ceil(self.size/self.batch_size)
+        n_batches = 0
 
         try:
             while True:
@@ -98,9 +99,10 @@ class BehavioralCloning(object):
 
                 step += 1
                 total_loss += l
+                n_batches += 1
         except tf.errors.OutOfRangeError:
             pass
-
+        print("#debug n_batches: ", n_batches)
         saver.save(sess, 'checkpoints/walk/walk', step)
         print('Average loss at epoch {0}:{1}'.format(epoch, total_loss/n_batches))
         print('Took: {0} seconds'.format(time.time() - start_time))
@@ -136,8 +138,8 @@ class BehavioralCloning(object):
         """
         # as in testing mode, need only 2 stages
         self.mode = 'test'
-        self.get_data()
-        self.inference()
+        self._get_data()
+        self._inference()
 
         with tf.Session() as sess:
             saver = tf.train.Saver()
@@ -237,7 +239,8 @@ if __name__ == '__main__':
         model = BehavioralCloning(args.dataset, 'train', 'DAgger')
         model.build()
         print("#debug model built!")
-        n_rollouts = 1000
+        #n_rollouts = 1000
+        n_rollouts = 40
         means =[]
         stds = []
         for i in range(1,100):
@@ -256,6 +259,10 @@ if __name__ == '__main__':
                 means.append(result_mean)
                 stds.append(result_std)
 
-
                 utils.augment_data(observations, args.dataset)
-                model.get_data()
+                tf.reset_default_graph()
+                model = BehavioralCloning(args.dataset, 'train', 'DAgger')
+                model.build()
+                #model._get_data()
+                #model._inference()
+                #model._loss()
