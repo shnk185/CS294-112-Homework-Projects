@@ -5,12 +5,12 @@ import os
 import load_policy
 
 def load_data(filename, method):
+    """ loads data from file and returns as a tuple of numpy arrays """
     folder = ''
     if method == 'BehavioralCloning':
         folder = 'expert_data'
     elif method == 'DAgger':
         folder = 'expert_data_augment'
-
     if folder == '':
         sys.exit('Invalid method of training')
 
@@ -28,7 +28,7 @@ def load_data(filename, method):
         return (np.asarray(observations, dtype=np.float32), np.asarray(actions, dtype=np.float32))
 
 def get_data(filename, shuffle, batch_size, method):
-
+    """ create dataset from loaded data """
     dataset = load_data(filename, method)
     tf_dataset = tf.data.Dataset.from_tensor_slices(dataset)
 
@@ -40,9 +40,11 @@ def get_data(filename, shuffle, batch_size, method):
     return tf_dataset
 
 def dense(input_layer, input_len, output_len, layer_idx, layer_name):
+    """ Defines fully connected layer """
     with tf.variable_scope(layer_name, reuse=tf.AUTO_REUSE) as scope:
         W = tf.get_variable(name='W', shape=(input_len, output_len), initializer=tf.truncated_normal_initializer())
         b = tf.get_variable(name='b', shape=(output_len), initializer=tf.constant_initializer(0.))
+
         # cannot do wx+b as unable to broadcast column vector
         # across columns automatically unlike rows
         out = tf.matmul(input_layer, W) + b
@@ -55,6 +57,7 @@ def safe_mkdir(path):
         pass
 
 def augment_data(observations, filename):
+    """ Augment data by adding observations from testing and their expert actions """
     actions_all = []
     observations_all = []
     with open(os.path.join('expert_data_augment', filename + '.pkl'), 'rb') as f:
@@ -62,45 +65,20 @@ def augment_data(observations, filename):
         actions_all = data['actions']
         observations_all = data['observations']
 
-        print("#debug loaded obs dims: ", observations_all.shape)
-        print("#debug loaded actions dims: ", actions_all.shape)
-
-    print('loading and building expert policy')
     policy_fn = load_policy.load_policy(os.path.join('experts', filename + '.pkl'))
-    print('loaded and built')
 
-    print("#debug finding expert actions")
     actions = []
     with tf.Session():
         for i in observations:
             obs = np.asarray(i)
-            #print(obs.shape)
-            #obs_tr = np.transpose([obs])
-            #print(obs_tr.shape)
             act = policy_fn(np.transpose([obs]))[0,:]
             actions.append([act])
-            #actions.append(policy_fn(np.transpose([obs])))
-    print("#debug actions found!")
-
-    print("#debug found actions shape: ", np.array(actions).shape)
-    #print('#debug actions: ', actions)
-    #print("#debug actions shape: ", np.asarray(actions).shape)
-    #print('#debug actions_all: ', actions_all)
-    #print("debug actions_all shape: ", np.asarray(actions_all).shape)
 
     actions_all = np.append(actions_all, actions, axis=0)
     observations_all = np.append(observations_all, observations, axis=0)
-
-    print("#debug final obs dims: ", observations_all.shape)
-    print("#debug final actions dims: ", actions_all.shape)
-
-    #print('#debug actions_all: ', actions_all)
-    #print("debug actions_all shape: ", np.asarray(actions_all).shape)
 
     expert_data = {'observations': np.array(observations_all),
                     'actions': np.array(actions_all)}
 
     with open(os.path.join('expert_data_augment', filename + '.pkl'), 'wb') as f:
         pickle.dump(expert_data, f, pickle.HIGHEST_PROTOCOL)
-
-    print("#debug file written")

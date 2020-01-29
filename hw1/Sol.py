@@ -11,24 +11,29 @@ import matplotlib.pyplot as plt
 import utils
 
 
-class BehavioralCloning(object):
+class ImitationLearning(object):
 
     def __init__(self, agent, mode, method):
-        self.lr = 1e-3
+        self.lr = 0.5e-3
         self.gstep = tf.get_variable('gstep', dtype=tf.int32, initializer=tf.constant(0))
-        self.batch_size = 100
-        self.skip_step = 2000
-        self.agent = agent
+        self.batch_size = 20
+        self.skip_step = 2000   # to print loss at regular intervals
+        self.agent = agent  # used to select the network architecture
         self.neurons = {'Walker2d-v2':89, 'HalfCheetah-v2':89, 'Reacher-v2':93,
                         'Hopper-v2':93, 'Humanoid-v2':24, 'Ant-v2':57}
-        self.agent_neurons = self.neurons[agent]
-        self.mode = mode
-        self.method = method
+        self.agent_neurons = self.neurons[agent] # select the number of nodes in each hidden layer
+        self.mode = mode    # to change dropout rate
+        self.method = method    # choose between dAgger and BehavioralCloning
         self.dropout = {'train':0.005, 'test':0}
         self.mode_dropout = self.dropout[self.mode]
-        #self.size = 1e5
 
     def _get_data(self):
+        """
+        Defines data to be used
+        While training tf.Data is used
+        while testing placeholders are used for mujoco
+        Selects appropriate dataset according to which method is used
+        """
         # use tf.data when training
         if self.mode == 'train':
             with tf.name_scope('data'):
@@ -40,14 +45,22 @@ class BehavioralCloning(object):
 
                 self.train_init = iterator.make_initializer(train_data)
 
+                # save input and output shapes
                 self.input_len = self.input.get_shape()[1]
                 self.output_len = self.output.get_shape()[1]
+
         # use placeholders when testing
         elif self.mode == 'test':
             self.input = tf.placeholder(dtype=tf.float32, shape=[None, self.input_len])
             self.output = tf.placeholder(dtype=tf.float32, shape=[None, self.output_len])
 
     def _inference(self):
+        """
+        Defines inference part of the network
+        Architecture used is a simple neural net
+        with 2 hidden layers having 'agent_neurons' no of
+        hidden nodes
+        """
         with tf.name_scope('inference'):
             dense0 = utils.dense(self.input, self.input_len,
                                 self.agent_neurons, 0, 'dense0')
@@ -63,20 +76,27 @@ class BehavioralCloning(object):
                                 2, 'dense2')    # shape (batch, output_dim)
 
     def _loss(self):
+        """
+        Defines loss to be used
+        Squared L2 Norm is used as loss
+        """
         with tf.name_scope('loss'):
             self.loss = tf.reduce_mean(tf.reduce_sum(tf.square(self.dense2 - self.output), axis=1))
 
     def _optimize(self):
+        """ Defines the optimizer """
         with tf.variable_scope('optimizer', reuse=tf.AUTO_REUSE) as scope:
             self.opt = tf.train.AdamOptimizer(self.lr).minimize(self.loss,
                                                             global_step=self.gstep)
 
     def _summary(self):
+        """ Defines summary to visualize in tensorboard """
         with tf.name_scope('summaries'):
             tf.summary.scalar('loss', self.loss)
             self.summary_op = tf.summary.merge_all()
 
     def build(self):
+        """ Builds the network """
         self._get_data()
         self._inference()
         self._loss()
@@ -94,14 +114,17 @@ class BehavioralCloning(object):
                 _, l, s = sess.run([self.opt, self.loss, self.summary_op])
                 writer.add_summary(s, global_step=step)
 
+                # print loss at regular intervals
                 if (step + 1) % self.skip_step == 0:
                     print('Loss at step {0}: {1}'.format(step, l))
 
                 step += 1
                 total_loss += l
                 n_batches += 1
+
         except tf.errors.OutOfRangeError:
             pass
+
         print("#debug n_batches: ", n_batches)
         saver.save(sess, 'checkpoints/walk/walk', step)
         print('Average loss at epoch {0}:{1}'.format(epoch, total_loss/n_batches))
@@ -163,13 +186,14 @@ class BehavioralCloning(object):
                 steps = 0
 
                 while not done:
-                    #print("#debug obs shape: ", np.asarray(obs[None, :]).shape)
+
                     action = sess.run([self.dense2], feed_dict={self.input: obs[None, :]})
-                    #print("#debug action shape: ", np.asarray(action).shape)
                     obs, r, done, _ = env.step(np.asarray(action))
                     policy_observations.append(obs)
                     totalr += r
                     steps += 1
+
+                    #env.render()
 
                     if steps >= max_steps:
                         break
@@ -178,7 +202,7 @@ class BehavioralCloning(object):
                     print("#debug iter i: ", i)
                 returns.append(totalr)
 
-            return policy_observations, returns
+            return policy_observations, returns, env.spec.timestep_limit
 
 
 if __name__ == '__main__':
@@ -190,41 +214,39 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     if args.question in ['s2q2', 's2q3']:
-        model = BehavioralCloning(args.dataset, 'train', 'BehavioralCloning')
+        model = ImitationLearning(args.dataset, 'train', 'BehavioralCloning')
         model.build()
         print("#debug model built!")
 
-
     if args.question == 's2q2':
-        model.train(40)
+        model.train(60)
         result_mean=[]
         result_std=[]
 
-        _, result = model.test(args.dataset, n_rollouts=300)
-        print("#debug: raw result: ", result)
+        _, result, _ = model.test(args.dataset, n_rollouts=300)
         result_mean = np.mean(result)
         result_std = np.std(result)
 
         print("#debug means: ", result_mean)
         print("#debug std: ", result_std)
-        print("#best mean: index: ", max(result), result.index(max(result)))
+        print("#best: {} index: {}".format(max(result), result.index(max(result))))
 
     if args.question == 's2q3':
         means = []
         stds = []
-        n_rollouts = 30
+        n_rollouts = 100
         for i in range(1,100):
             model.train(1)
             result_mean =[]
             result_std= []
 
-            _, result = model.test(args.dataset, n_rollouts)
+            _, result, _ = model.test(args.dataset, n_rollouts)
 
             result_mean = np.mean(result)
             result_std = np.std(result)
             print("Average Reward at epoch {}: {}".format(i, result_mean))
             print("Standard Deviation at epoch {}: {}".format(i,result_std))
-            print("#best result: index: ", max(result), result.index(max(result)))
+            print("#best: {} index: {}".format(max(result), result.index(max(result))))
 
             means.append(result_mean)
             stds.append(result_std)
@@ -236,33 +258,35 @@ if __name__ == '__main__':
         plt.show()
 
     if args.question == 's3q1':
-        model = BehavioralCloning(args.dataset, 'train', 'DAgger')
+        model = ImitationLearning(args.dataset, 'train', 'DAgger')
         model.build()
         print("#debug model built!")
-        #n_rollouts = 1000
-        n_rollouts = 40
+
+        n_rollouts = 300
         means =[]
         stds = []
-        for i in range(1,100):
-            model.train(1)
+        for i in range(1,50):
+            model.train(2)
             result_mean = []
             resul_std = []
 
             if i % 2 == 0:
-                observations, result = model.test(args.dataset, n_rollouts)
+                observations, result, max_steps = model.test(args.dataset, n_rollouts)
                 result_mean = np.mean(result)
                 result_std = np.std(result)
+
+                print("Lowest Reward: ", np.amin(result))
                 print("Average Reward at epoch {}: {}".format(i, result_mean))
                 print("Standard Deviation at epoch {}: {}".format(i,result_std))
-                print("#best result: index: ", max(result), result.index(max(result)))
+                print("#best: {} index: {}".format(max(result), result.index(max(result))))
 
                 means.append(result_mean)
                 stds.append(result_std)
 
-                utils.augment_data(observations, args.dataset)
+                # augment the data
+                utils.augment_data(observations[:max_steps], args.dataset)
+
+                # reset the graph and rebuild the model
                 tf.reset_default_graph()
-                model = BehavioralCloning(args.dataset, 'train', 'DAgger')
+                model = ImitationLearning(args.dataset, 'train', 'DAgger')
                 model.build()
-                #model._get_data()
-                #model._inference()
-                #model._loss()
