@@ -262,31 +262,111 @@ if __name__ == '__main__':
         model.build()
         print("#debug model built!")
 
-        n_rollouts = 300
+        n_rollouts = 100
         means =[]
         stds = []
-        for i in range(1,50):
-            model.train(2)
-            result_mean = []
-            resul_std = []
+        for i in range(1,7):
+            model.train(1)
 
-            if i % 2 == 0:
-                observations, result, max_steps = model.test(args.dataset, n_rollouts)
-                result_mean = np.mean(result)
-                result_std = np.std(result)
+            observations, result, max_steps = model.test(args.dataset, n_rollouts)
+            result_mean = np.mean(result)
+            result_std = np.std(result)
 
-                print("Lowest Reward: ", np.amin(result))
-                print("Average Reward at epoch {}: {}".format(i, result_mean))
-                print("Standard Deviation at epoch {}: {}".format(i,result_std))
-                print("#best: {} index: {}".format(max(result), result.index(max(result))))
+            print("Lowest Reward: ", np.amin(result))
+            print("Average Reward at epoch {}: {}".format(i, result_mean))
+            print("Standard Deviation at epoch {}: {}".format(i,result_std))
+            print("#best: {} index: {}".format(max(result), result.index(max(result))))
 
-                means.append(result_mean)
-                stds.append(result_std)
+            means.append(result_mean)
+            stds.append(result_std)
 
-                # augment the data
-                utils.augment_data(observations[:max_steps], args.dataset)
+            # augment the data
+            utils.augment_data(observations[:max_steps], args.dataset)
 
-                # reset the graph and rebuild the model
-                tf.reset_default_graph()
-                model = ImitationLearning(args.dataset, 'train', 'DAgger')
-                model.build()
+            # reset the graph and rebuild the model
+            tf.reset_default_graph()
+            model = ImitationLearning(args.dataset, 'train', 'DAgger')
+            model.build()
+
+        plt.errorbar([x for x in range(1,100)], means, stds, linestyle='-', marker='o')
+        plt.xlabel("Training epochs")
+        plt.ylabel("Reward (mean of {} rollouts)".format(n_rollouts))
+        plt.title("Variation of Reward with training epochs \n for {}".format(args.dataset))
+
+        model = ImitationLearning(args.dataset, 'train', 'BehavioralCloning')
+        model.build()
+        print("#debug model built!")
+
+        means = []
+        stds = []
+        for i in range(1,7):
+            model.train(1)
+
+            _, result, _ = model.test(args.dataset, n_rollouts)
+
+            result_mean = np.mean(result)
+            result_std = np.std(result)
+            print("Average Reward at epoch {}: {}".format(i, result_mean))
+            print("Standard Deviation at epoch {}: {}".format(i,result_std))
+            print("#best: {} index: {}".format(max(result), result.index(max(result))))
+
+            means.append(result_mean)
+            stds.append(result_std)
+
+        plt.errorbar([x for x in range(1,100)], means, stds, linestyle='-', marker='o')
+
+        print('loading and building expert policy')
+        policy_fn = load_policy.load_policy(os.path.join('experts', args.dataset + '.pkl'))
+        print('loaded and built')
+
+        # tensorflow session started
+        with tf.Session():
+            # initialize any new variables
+            tf_util.initialize()
+
+            # import gym, make env and set max timesteps (supplied or from spec)
+            import gym
+            env = gym.make(args.dataset)
+            max_steps = env.spec.timestep_limit
+
+
+            means = []
+            stds = []
+            # repeat for num_rollouts
+            for i in range(7):
+                returns = []
+                for i in range(100):
+
+                    print('iter', i)
+                    # reset env at start of rollout
+                    obs = env.reset() # numpy ndarrray of shape (dim,)
+
+                    done = False
+                    totalr = 0.
+                    steps = 0
+
+                    # acc to env or max timesteps
+                    while not done:
+                        # we don't know the no of rows, but we supply all cols
+                        action = policy_fn(obs[None,:]) # numpy ndarray of shape (1, dim2) or (?, dim2)
+
+                        # run the action chosen by expert policy in env
+                        obs, r, done, _ = env.step(action)
+
+                        totalr += r
+                        steps += 1
+                        # render if necessary
+                        if args.render:
+                            env.render()
+
+                        if steps % 100 == 0: print("%i/%i"%(steps, max_steps))
+                        if steps >= max_steps:
+                            break
+
+                    returns.append(totalr)
+                stds.append(np.std(returns))
+                means.append(np.mean(returns))
+
+        plt.errorbar([x for x in range(1,7)], means, stds, linestyle='-', marker='o')
+        plt.legend(['DAgger', 'Behavioral Cloning', 'Expert Policy'], loc='upper left')
+        plt.show()

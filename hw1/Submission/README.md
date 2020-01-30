@@ -14,10 +14,10 @@
 ### Problem 2
 
 * Commands:
-'''
+```
 python3 Sol.py Ant-v2 s2q2
 python3 Sol.py Hopper-v2 s2q2
-'''
+```
 
 * No of Rollouts used: 300
 * Training epochs: 60
@@ -30,3 +30,22 @@ python3 Sol.py Hopper-v2 s2q2
 * Behavioral Cloning alone is able to learn a good policy for Ant-v2, but there is performance drop in case of Hopper-v2
 
 ### Problem 3
+
+* Commands:
+```
+python3 Sol.py Ant-v2 s2q3
+```
+
+* Hyperparameter changed: Training epochs
+* Agent used: BehavioralCloning Ant-v2
+
+
+* The graph of reward vs number of rollouts
+![Problem3-image-raw](raw_s2q3.png)
+
+* It can be observed that the algorithm achieves satisfactory performance for Ant-v2 after about 40 epochs, with the performance increasing but saturating after 50 epochs. So 60 epochs were used to train the agents
+![Problem3-image-zoomed](zoomed_s2q3.png)
+
+## Section 3 DAgger
+
+### Problem 2
