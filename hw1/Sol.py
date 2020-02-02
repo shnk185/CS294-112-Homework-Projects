@@ -127,7 +127,6 @@ class ImitationLearning(object):
         except tf.errors.OutOfRangeError:
             pass
 
-        print("#debug n_batches: ", n_batches)
         saver.save(sess, 'checkpoints/walk/walk', step)
         print('Average loss at epoch {0}:{1}'.format(epoch, total_loss/n_batches))
         print('Took: {0} seconds'.format(time.time() - start_time))

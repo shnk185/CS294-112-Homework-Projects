@@ -21,10 +21,6 @@ def load_data(filename, method):
         actions = data['actions'][:,0,:]   # numpy ndarray shape (dataset, 1, dim) float32
         observations = data['observations'] # numpy ndarray shape (dataset, dim2) float32
 
-        #print("#debug len dataset: ", observations.shape)
-        print("#debug shape obs: ", observations.shape)
-        print("#debug shape actions: ", actions.shape)
-
         return (np.asarray(observations, dtype=np.float32), np.asarray(actions, dtype=np.float32))
 
 def get_data(filename, shuffle, batch_size, method):
@@ -70,17 +66,12 @@ def augment_data(observations, filename):
     actions = []
     with tf.Session():
         act = policy_fn(observations)
-        print('#debug actshape:', act.shape)
-        print("#debug act: ", act)
 
     for i in act:
         actions.append([i])
 
     actions_all = np.append(actions_all, np.array(actions), axis=0)
     observations_all = np.append(observations_all, observations, axis=0)
-
-    print(actions_all)
-    print(actions_all.shape)
 
     expert_data = {'observations': np.array(observations_all),
                     'actions': np.array(actions_all)}
