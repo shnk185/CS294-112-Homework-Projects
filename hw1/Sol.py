@@ -6,9 +6,11 @@ import argparse
 import numpy as np
 import tensorflow as tf
 from math import ceil
+from random import randint
 import matplotlib.pyplot as plt
 
 import utils
+import load_policy
 
 
 class ImitationLearning(object):
@@ -178,7 +180,6 @@ class ImitationLearning(object):
             returns =[]
 
             for i in range(n_rollouts):
-                max_steps = env.spec.timestep_limit
                 obs = env.reset()
 
                 done = False
@@ -192,8 +193,6 @@ class ImitationLearning(object):
                     policy_observations.append(obs)
                     totalr += r
                     steps += 1
-
-                    #env.render()
 
                     if steps >= max_steps:
                         break
@@ -262,10 +261,11 @@ if __name__ == '__main__':
         model.build()
         print("#debug model built!")
 
+        test_epochs = 40
         n_rollouts = 100
         means =[]
         stds = []
-        for i in range(1,7):
+        for i in range(1,test_epochs):
             model.train(1)
 
             observations, result, max_steps = model.test(args.dataset, n_rollouts)
@@ -280,26 +280,35 @@ if __name__ == '__main__':
             means.append(result_mean)
             stds.append(result_std)
 
+            indices = [randint(0,len(observations)-1) for x in range(0,len(observations)//10)]
             # augment the data
-            utils.augment_data(observations[:max_steps], args.dataset)
+            utils.augment_data([observations[x] for x in indices], args.dataset)
 
             # reset the graph and rebuild the model
             tf.reset_default_graph()
             model = ImitationLearning(args.dataset, 'train', 'DAgger')
             model.build()
 
-        plt.errorbar([x for x in range(1,100)], means, stds, linestyle='-', marker='o')
+        plt.errorbar([x for x in range(1,test_epochs)], means, stds, linestyle='-', marker='o')
         plt.xlabel("Training epochs")
         plt.ylabel("Reward (mean of {} rollouts)".format(n_rollouts))
         plt.title("Variation of Reward with training epochs \n for {}".format(args.dataset))
 
+        print("#debug DAgger Done")
+
+        # delete the trained weights
+        import shutil
+        shutil.rmtree('graphs')
+        shutil.rmtree('checkpoints')
+
+        tf.reset_default_graph()
         model = ImitationLearning(args.dataset, 'train', 'BehavioralCloning')
         model.build()
         print("#debug model built!")
 
         means = []
         stds = []
-        for i in range(1,7):
+        for i in range(1,test_epochs):
             model.train(1)
 
             _, result, _ = model.test(args.dataset, n_rollouts)
@@ -313,8 +322,10 @@ if __name__ == '__main__':
             means.append(result_mean)
             stds.append(result_std)
 
-        plt.errorbar([x for x in range(1,100)], means, stds, linestyle='-', marker='o')
+        plt.errorbar([x for x in range(1,test_epochs)], means, stds, linestyle='-', marker='o')
+        print("#debug behavioral cloning done")
 
+        import tf_util
         print('loading and building expert policy')
         policy_fn = load_policy.load_policy(os.path.join('experts', args.dataset + '.pkl'))
         print('loaded and built')
@@ -329,13 +340,12 @@ if __name__ == '__main__':
             env = gym.make(args.dataset)
             max_steps = env.spec.timestep_limit
 
-
             means = []
             stds = []
             # repeat for num_rollouts
-            for i in range(7):
+            for i in range(test_epochs-1):
                 returns = []
-                for i in range(100):
+                for i in range(1):
 
                     print('iter', i)
                     # reset env at start of rollout
@@ -347,7 +357,6 @@ if __name__ == '__main__':
 
                     # acc to env or max timesteps
                     while not done:
-                        # we don't know the no of rows, but we supply all cols
                         action = policy_fn(obs[None,:]) # numpy ndarray of shape (1, dim2) or (?, dim2)
 
                         # run the action chosen by expert policy in env
@@ -355,9 +364,6 @@ if __name__ == '__main__':
 
                         totalr += r
                         steps += 1
-                        # render if necessary
-                        if args.render:
-                            env.render()
 
                         if steps % 100 == 0: print("%i/%i"%(steps, max_steps))
                         if steps >= max_steps:
@@ -367,6 +373,6 @@ if __name__ == '__main__':
                 stds.append(np.std(returns))
                 means.append(np.mean(returns))
 
-        plt.errorbar([x for x in range(1,7)], means, stds, linestyle='-', marker='o')
+        plt.errorbar([x for x in range(1,test_epochs)], means, stds, linestyle='-', marker='o')
         plt.legend(['DAgger', 'Behavioral Cloning', 'Expert Policy'], loc='upper left')
         plt.show()

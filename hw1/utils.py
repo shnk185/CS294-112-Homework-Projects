@@ -69,13 +69,18 @@ def augment_data(observations, filename):
 
     actions = []
     with tf.Session():
-        for i in observations:
-            obs = np.asarray(i)
-            act = policy_fn(np.transpose([obs]))[0,:]
-            actions.append([act])
+        act = policy_fn(observations)
+        print('#debug actshape:', act.shape)
+        print("#debug act: ", act)
 
-    actions_all = np.append(actions_all, actions, axis=0)
+    for i in act:
+        actions.append([i])
+
+    actions_all = np.append(actions_all, np.array(actions), axis=0)
     observations_all = np.append(observations_all, observations, axis=0)
+
+    print(actions_all)
+    print(actions_all.shape)
 
     expert_data = {'observations': np.array(observations_all),
                     'actions': np.array(actions_all)}
