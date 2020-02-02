@@ -50,6 +50,11 @@ python3 Sol.py Ant-v2 s2q3
 
 ### Problem 2
 
+* Commands:
+```
+python3 Sol.py Hopper-v2 s3q1
+```
+
 * Agent used: Hopper-v2
 * Observations added per epoch: 1/10 number of observations in testing. (chosen randomly)
 
