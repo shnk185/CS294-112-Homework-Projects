@@ -5,6 +5,7 @@ Adapted for CS294-112 Fall 2018 by Michael Chang and Soroush Nasiriany
 """
 import numpy as np
 import tensorflow as tf
+import tensorflow_probability as tfp
 import gym
 import logz
 import os
@@ -55,14 +56,14 @@ def setup_logger(logdir, locals_):
     params = {k: locals_[k] if k in locals_ else None for k in args}
     logz.save_params(params)
 
-# Policy Gradient
+# Class for Policy Gradient
 class Agent(object):
     """
     Defines computation graph, samples trajectories,
     estimates returns, and updates policy parameters
     """
     def __init__(self, computation_graph_args, sample_trajectory_args, estimate_return_args):
-        super(Agent, self).__init__() # similar to super().__init__()
+        super(Agent, self).__init__() # similar to super().__init__() # not sure what this is
         self.ob_dim = computation_graph_args['ob_dim'] # get observation dim
         self.ac_dim = computation_graph_args['ac_dim'] # get action dim
         self.discrete = computation_graph_args['discrete'] # whether actions are discrete or continuous
@@ -91,12 +92,10 @@ class Agent(object):
 
 
     #                           ----------PROBLEM 2----------
-
     def define_placeholders(self):
         """
             Placeholders for batch batch observations / actions / advantages in policy gradient
             loss function.
-            See Agent.build_computation_graph for notation
 
             returns:
                 sy_ob_no: placeholder for observations
@@ -112,12 +111,13 @@ class Agent(object):
         """
         # placeholder for observations
         sy_ob_no = tf.placeholder(shape=[None, self.ob_dim], name="ob", dtype=tf.float32)
+
         # placeholder for actions
         if self.discrete:
             sy_ac_na = tf.placeholder(shape=[None], name="ac", dtype=tf.int32)
         else:
             sy_ac_na = tf.placeholder(shape=[None, self.ac_dim], name="ac", dtype=tf.float32)
-        # YOUR CODE HERE
+
         # placeholder for advantages
         sy_adv_n = tf.placeholder(shape=[None, 1], name='adv', dtype=tf.float32)
         return sy_ob_no, sy_ac_na, sy_adv_n
@@ -125,10 +125,12 @@ class Agent(object):
 
 
     #                           ----------PROBLEM 2----------
-
     def policy_forward_pass(self, sy_ob_no):
         """ Constructs the symbolic operation for the policy network outputs,
             which are the parameters of the policy distribution p(a|s)
+
+            Takes in as input observation and gives as output parameters
+            of the distribution over actions given the observation
 
             arguments:
                 sy_ob_no: (batch_size, self.ob_dim)
@@ -139,6 +141,7 @@ class Agent(object):
                 if discrete, the parameters are the logits of a categorical distribution
                     over the actions
                     sy_logits_na: (batch_size, self.ac_dim)
+                    ac_dim here means no of actions
 
                 if continuous, the parameters are a tuple (mean, log_std) of a Gaussian
                     distribution over actions. log_std should just be a trainable
@@ -152,18 +155,15 @@ class Agent(object):
                 pass in self.size for the 'size' argument.
         """
         if self.discrete:
-            # YOUR_CODE_HERE
             sy_logits_na = build_mlp(sy_ob_no, self.ac_dim, 'discrete_logits', self.n_layers, self.size)
             return sy_logits_na
         else:
             # YOUR_CODE_HERE
-            sy_output = build_mlp(sy_ob_no, self.ac_dim * 2, 'continuous_parameters', self.n_layers, self.size)
-            sy_mean = sy_output[:self.ac_dim]
-            sy_logstd = sy_output[self.ac_dim:]
+            sy_mean = build_mlp(sy_ob_no, self.ac_dim, 'continuous_parameters', self.n_layers, self.size)
+            sy_logstd = tf.get_variable('logstd', dtype=tf.float32, shape=[self.ac_dim,], initializer=tf.truncated_normal_initializer())
             return (sy_mean, sy_logstd)
 
     #                           ----------PROBLEM 2----------
-
     def sample_action(self, policy_parameters):
         """ Constructs a symbolic operation for stochastically sampling from the policy
             distribution
@@ -192,16 +192,16 @@ class Agent(object):
         if self.discrete:
             sy_logits_na = policy_parameters
             # YOUR_CODE_HERE
-            sy_sampled_ac = None
+            best_action_logit, best_action_index = tf.nn.top_k(sy_logits_na, k=1)
+            sy_sampled_ac = best_action_index
         else:
             sy_mean, sy_logstd = policy_parameters
             # YOUR_CODE_HERE
-            sy_sampled_ac = None
+            sy_sampled_ac = sy_mean + tf.transpose(sy_logstd * tf.random_normal())
         return sy_sampled_ac
 
 
     #                           ----------PROBLEM 2----------
-
     def get_log_prob(self, policy_parameters, sy_ac_na):
         """ Constructs a symbolic operation for computing the log probability of a set of actions
             that were actually taken according to the policy
@@ -227,13 +227,16 @@ class Agent(object):
         """
         if self.discrete:
             sy_logits_na = policy_parameters
-            print("#debug policy_parameters.shape: ", policy_parameters.get_shape())
             # YOUR_CODE_HERE
-            sy_logprob_n = None
+            best_action_value, _ = tf.nn.top_k(sy_logits_na, k=1)
+            num = tf.math.exp(best_action_value)
+            denum = tf.reduce_sum(tf.math.exp(sy_logits_na))
+            sy_logprob_n = tf.math.log(num / denum)
         else:
             sy_mean, sy_logstd = policy_parameters
             # YOUR_CODE_HERE
-            sy_logprob_n = None
+            mvn = tfp.distributions.MultivariateNormalDiag(loc=sy_mean, scale_diag=tfp.stats.covariance(sy_mean))
+            sy_logprob_n = mvn.log_prob(sy_ac_na)
         return sy_logprob_n
 
     def build_computation_graph(self):
@@ -257,6 +260,7 @@ class Agent(object):
             loss: a function of self.sy_logprob_n and self.sy_adv_n that we will differentiate
                 to get the policy gradient.
         """
+        # get placeholders for observations, actions and advantages
         self.sy_ob_no, self.sy_ac_na, self.sy_adv_n = self.define_placeholders()
 
         # The policy takes in an observation and produces a distribution over the action space
@@ -324,16 +328,18 @@ class Agent(object):
             obs.append(ob)
 
             #                           ----------PROBLEM 3----------
+            #raise NotImplementedError
+            with tf.Session() as sess:
+                ac = sess.run([self.sy_sampled_ac], feed_dict={self.sy_ob_no: obs[None, :]})
+                ac = ac[0]
+                acs.append(ac)
+                ob, rew, done, _ = env.step(ac)
+                rewards.append(rew)
 
-            raise NotImplementedError
-            ac = None # YOUR CODE HERE
-            ac = ac[0]
-            acs.append(ac)
-            ob, rew, done, _ = env.step(ac)
-            rewards.append(rew)
             steps += 1
             if done or steps > self.max_path_length:
                 break
+
         path = {"observation" : np.array(obs, dtype=np.float32),
                 "reward" : np.array(rewards, dtype=np.float32),
                 "action" : np.array(acs, dtype=np.float32)}
@@ -435,7 +441,6 @@ class Agent(object):
 
         #                           ----------PROBLEM 6----------
         # Computing Baselines
-
         if self.nn_baseline:
             # If nn_baseline is True, use your neural network to predict reward-to-go
             # at each timestep for each trajectory, and save the result in a variable 'b_n'
@@ -503,7 +508,6 @@ class Agent(object):
 
         #                           ----------PROBLEM 6----------
         # Optimizing Neural Network Baseline
-
         if self.nn_baseline:
             # If a neural network baseline is used, set up the targets and the inputs for the
             # baseline.
@@ -533,7 +537,7 @@ class Agent(object):
         # YOUR_CODE_HERE
         raise NotImplementedError
 
-
+# Function that actually runs policy gradient
 def train_PG(
         exp_name,
         env_name,
@@ -556,6 +560,7 @@ def train_PG(
     parameters passed specify algorithm's hyperparameters and environment
     """
 
+    # save start time
     start = time.time()
 
     # Set Up Logger
@@ -566,21 +571,30 @@ def train_PG(
     env = gym.make(env_name)
 
     # Set random seeds
+    # set default graph's random seed. output of ops will be same across sessions
     tf.set_random_seed(seed)
+    # set same seed for numpy's random seed
     np.random.seed(seed)
+    # set seed for ?env gym
     env.seed(seed)
 
     # Maximum length for episodes
     max_path_length = max_path_length or env.spec.max_episode_steps
 
     # Is this env continuous, or self.discrete?
+    # will return true if env's action space is discrete (an instance of gym.spaces.discrete)
     discrete = isinstance(env.action_space, gym.spaces.Discrete)
+    print("#debug discrete: ", discrete)
 
     # Observation and action sizes
     ob_dim = env.observation_space.shape[0]
+    print("#debug ob_dim: ", ob_dim)
     ac_dim = env.action_space.n if discrete else env.action_space.shape[0]
+    print("#debug ac_dim: ", ac_dim)
+    print("debug action space: ", env.action_space)
 
     # Initialize Agent
+    # add the arguments to separate dictionaries
     computation_graph_args = {
         'n_layers': n_layers,
         'ob_dim': ob_dim,
@@ -593,7 +607,7 @@ def train_PG(
     sample_trajectory_args = {
         'animate': animate,
         'max_path_length': max_path_length,
-        'min_timesteps_per_batch': min_timesteps_per_batch,
+        'min_timesteps_per_batch': min_timesteps_per_batch, # not sure what this is
     }
 
     estimate_return_args = {
@@ -603,6 +617,7 @@ def train_PG(
         'normalize_advantages': normalize_advantages,
     }
 
+    # Create object of Agent class with given cli args
     agent = Agent(computation_graph_args, sample_trajectory_args, estimate_return_args)
 
     # build computation graph
@@ -613,8 +628,6 @@ def train_PG(
 
 
     # Training Loop
-
-
     total_timesteps = 0
     for itr in range(n_iter):
         print("********** Iteration %i ************"%itr)
@@ -646,8 +659,9 @@ def train_PG(
         logz.dump_tabular()
         logz.pickle_tf_vars()
 
-
+# Main function
 def main():
+    # Handle command line arguments
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument('env_name', type=str)
@@ -667,6 +681,7 @@ def main():
     parser.add_argument('--size', '-s', type=int, default=64)
     args = parser.parse_args()
 
+    # Create directory to save log file
     if not(os.path.exists('data')):
         os.makedirs('data')
     logdir = args.exp_name + '_' + args.env_name + '_' + time.strftime("%d-%m-%Y_%H-%M-%S")
@@ -674,11 +689,16 @@ def main():
     if not(os.path.exists(logdir)):
         os.makedirs(logdir)
 
+    # get max path length from cli args
     max_path_length = args.ep_len if args.ep_len > 0 else None
 
+    # array for processes
     processes = []
 
-    for e in range(args.n_experiments):
+    # run experiment with different seeds
+    # in parallel
+    #for e in range(args.n_experiments):
+    for e in range(1):
         seed = args.seed + 10*e
         print('Running experiment with seed %d'%seed)
 
