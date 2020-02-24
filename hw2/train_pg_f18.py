@@ -13,7 +13,6 @@ import time
 import inspect
 from multiprocessing import Process
 
-
 # Utilities
 def build_mlp(input_placeholder, output_size, scope, n_layers, size, activation=tf.tanh, output_activation=None):
     """
@@ -38,8 +37,8 @@ def build_mlp(input_placeholder, output_size, scope, n_layers, size, activation=
         layer_array = []
         layer_array.append(tf.layers.dense(input_placeholder, size, activation, name='dense0'))
 
-        for i in range(n_layers):
-            layer_array.append(tf.layers.dense(layer_array[i-1], size, activation, name='dense'+str(i+1)))
+        for i in range(1,n_layers+1):
+            layer_array.append(tf.layers.dense(layer_array[i-1], size, activation, name='dense'+str(i)))
 
         output = tf.layers.dense(layer_array[-1], output_size, output_activation, name='output')
 
@@ -279,8 +278,10 @@ class Agent(object):
         # Loss Function and Training Operation
 
         # YOUR CODE HERE
-        #loss = tf.reduce_mean(tf.matmul(self.sy_logprob_n, self.sy_adv_n))
-        loss = None
+        # sy_adv_n is [batch_size, 1] and sy_logprob_n is [batch_size]
+        loss = tf.reduce_mean(tf.matmul(tf.transpose(self.sy_logprob_n), self.sy_adv_n))
+        self.loss = loss
+        #loss = None
         self.update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(loss)
 
 
@@ -330,13 +331,17 @@ class Agent(object):
             #                           ----------PROBLEM 3----------
             #raise NotImplementedError
             with tf.Session() as sess:
-                ac = sess.run([self.sy_sampled_ac], feed_dict={self.sy_ob_no: obs[None, :]})
+                sess.run(tf.global_variables_initializer())
+                #ac = sess.run([self.sy_sampled_ac], feed_dict={self.sy_ob_no: obs[None, :]})
+                ac = sess.run([self.sy_sampled_ac], feed_dict={self.sy_ob_no: [obs[-1]]})
                 ac = ac[0]
                 acs.append(ac)
-                ob, rew, done, _ = env.step(ac)
+                #print("#debug ac: ", ac)
+                ob, rew, done, _ = env.step(ac[0][0])
                 rewards.append(rew)
 
             steps += 1
+            print("#debug steps: ", steps)
             if done or steps > self.max_path_length:
                 break
 
@@ -416,10 +421,48 @@ class Agent(object):
         """
         # YOUR_CODE_HERE
         if self.reward_to_go:
-            raise NotImplementedError
+            #print("#debug re_n: ", re_n)
+            q_n = []
+            for i in range(len(re_n)):
+                q_n.append([])
+                for j in range(len(re_n[i])):
+                    q_n[i].append(0)
+
+            for num_trajectory in range(len(re_n)):
+                for num_reward in range(len(re_n[num_trajectory])):
+                    cur_reward = 0
+                    for i in range(num_reward, len(re_n[num_trajectory])):
+                        cur_reward += re_n[num_trajectory][i] * (self.gamma ** (i-num_reward))
+                    q_n[num_trajectory][num_reward] = cur_reward
+            q_n_single = []
+            #print("#debug q_n: ", q_n)
+            for trajectory in q_n:
+                for q_value in trajectory:
+                    q_n_single.append(q_value)
         else:
-            raise NotImplementedError
-        return q_n
+            #print("#debug re_n: ", re_n)
+            q_n = []
+            for i in range(len(re_n)):
+                q_n.append([])
+                for j in range(len(re_n[i])):
+                    q_n[i].append(0)
+
+            #print("#debug re_n: ", re_n)
+            #print("#debug re_n.shape", re_n.shape)
+            #print("#debug q_n: ", q_n)
+            for trajectory in range(len(re_n)):
+                sum_reward = 0
+                for num_reward in range(len(re_n[trajectory])):
+                    sum_reward += re_n[trajectory][num_reward] * (self.gamma ** num_reward)
+                q_n[trajectory] = q_n[trajectory] + sum_reward
+
+            q_n_single = []
+            #print("#debug q_n: ", q_n)
+            for trajectory in q_n:
+                for q_value in trajectory:
+                    q_n_single.append(q_value)
+        #print("#debug q_n_single: ", q_n_single)
+        return np.asarray(q_n_single)
 
     def compute_advantage(self, ob_no, q_n):
         """
@@ -535,7 +578,11 @@ class Agent(object):
         # and after an update, and then log them below.
 
         # YOUR_CODE_HERE
-        raise NotImplementedError
+        with tf.Session() as sess:
+            sess.run(tf.global_variables_initializer())
+            _, loss = sess.run([self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
+            print("#debug loss: ", loss)
+
 
 # Function that actually runs policy gradient
 def train_PG(
@@ -632,6 +679,7 @@ def train_PG(
     for itr in range(n_iter):
         print("********** Iteration %i ************"%itr)
         paths, timesteps_this_batch = agent.sample_trajectories(itr, env)
+        print("Exited sampling!")
         total_timesteps += timesteps_this_batch
 
         # Build arrays for observation, action for the policy gradient update by concatenating
@@ -639,6 +687,7 @@ def train_PG(
         ob_no = np.concatenate([path["observation"] for path in paths])
         ac_na = np.concatenate([path["action"] for path in paths])
         re_n = [path["reward"] for path in paths]
+        #print("#debug re_n: ", re_n)
 
         q_n, adv_n = agent.estimate_return(ob_no, re_n)
         agent.update_parameters(ob_no, ac_na, q_n, adv_n)
