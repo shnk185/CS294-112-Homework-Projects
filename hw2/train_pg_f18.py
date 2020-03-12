@@ -113,7 +113,7 @@ class Agent(object):
 
         # placeholder for actions
         if self.discrete:
-            sy_ac_na = tf.placeholder(shape=[None], name="ac", dtype=tf.int32)
+            sy_ac_na = tf.placeholder(shape=[None, 1], name="ac", dtype=tf.int32)
         else:
             sy_ac_na = tf.placeholder(shape=[None, self.ac_dim], name="ac", dtype=tf.float32)
 
@@ -227,15 +227,20 @@ class Agent(object):
         if self.discrete:
             sy_logits_na = policy_parameters
             # YOUR_CODE_HERE
+            self.logits_na = sy_logits_na
             best_action_value, _ = tf.nn.top_k(sy_logits_na, k=1)
             num = tf.math.exp(best_action_value)
-            denum = tf.reduce_sum(tf.math.exp(sy_logits_na))
+            self.num = num
+            denum = tf.reduce_sum(tf.math.exp(sy_logits_na), axis=1, keepdims=True)
+            self.denum = denum
             sy_logprob_n = tf.math.log(num / denum)
+            self.logprob_n = sy_logprob_n
         else:
             sy_mean, sy_logstd = policy_parameters
             # YOUR_CODE_HERE
             mvn = tfp.distributions.MultivariateNormalDiag(loc=sy_mean, scale_diag=tfp.stats.covariance(sy_mean))
             sy_logprob_n = mvn.log_prob(sy_ac_na)
+            self.logprob_n = sy_logprob_n
         return sy_logprob_n
 
     def build_computation_graph(self):
@@ -279,7 +284,7 @@ class Agent(object):
 
         # YOUR CODE HERE
         # sy_adv_n is [batch_size, 1] and sy_logprob_n is [batch_size]
-        loss = tf.reduce_mean(tf.matmul(tf.transpose(self.sy_logprob_n), self.sy_adv_n))
+        loss = -1 * tf.reduce_mean(tf.matmul(tf.transpose(self.sy_logprob_n), self.sy_adv_n))
         self.loss = loss
         #loss = None
         self.update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(loss)
@@ -322,28 +327,31 @@ class Agent(object):
         ob = env.reset()
         obs, acs, rewards = [], [], []
         steps = 0
-        while True:
-            if animate_this_episode:
-                env.render()
-                time.sleep(0.1)
-            obs.append(ob)
+
+        with tf.Session() as sess:
+            sess.run(tf.global_variables_initializer())
+            while True:
+                if animate_this_episode:
+                    env.render()
+                    time.sleep(0.1)
+                obs.append(ob)
 
             #                           ----------PROBLEM 3----------
             #raise NotImplementedError
-            with tf.Session() as sess:
-                sess.run(tf.global_variables_initializer())
+
                 #ac = sess.run([self.sy_sampled_ac], feed_dict={self.sy_ob_no: obs[None, :]})
                 ac = sess.run([self.sy_sampled_ac], feed_dict={self.sy_ob_no: [obs[-1]]})
                 ac = ac[0]
-                acs.append(ac)
+                acs.append(ac[0])
                 #print("#debug ac: ", ac)
                 ob, rew, done, _ = env.step(ac[0][0])
                 rewards.append(rew)
 
-            steps += 1
-            print("#debug steps: ", steps)
-            if done or steps > self.max_path_length:
-                break
+                steps += 1
+                if steps % 5 == 0:
+                    print("#debug steps: ", steps)
+                if done or steps > self.max_path_length:
+                    break
 
         path = {"observation" : np.array(obs, dtype=np.float32),
                 "reward" : np.array(rewards, dtype=np.float32),
@@ -580,8 +588,15 @@ class Agent(object):
         # YOUR_CODE_HERE
         with tf.Session() as sess:
             sess.run(tf.global_variables_initializer())
-            _, loss = sess.run([self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
+            logits, num, denum, logprob, _, loss = sess.run([self.logits_na,self.num, self.denum, self.logprob_n, self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
+            #print("#debug logits_na: ", logits)
             print("#debug loss: ", loss)
+            #print("#debug num: ", num)
+            #print("#debug numshape", num.shape)
+            #print("#debug denum: ", denum)
+            #print("#debug denumshape", denum.shape)
+            #print("#debug logprob: ", logprob)
+            #print("#debug logprob", logprob.shape)
 
 
 # Function that actually runs policy gradient
@@ -677,6 +692,7 @@ def train_PG(
     # Training Loop
     total_timesteps = 0
     for itr in range(n_iter):
+        time.sleep(2)
         print("********** Iteration %i ************"%itr)
         paths, timesteps_this_batch = agent.sample_trajectories(itr, env)
         print("Exited sampling!")
