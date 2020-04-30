@@ -14,7 +14,8 @@ import inspect
 from multiprocessing import Process
 
 # Utilities
-def build_mlp(input_placeholder, output_size, scope, n_layers, size, activation=tf.tanh, output_activation=None):
+def build_mlp(input_placeholder, output_size, scope, n_layers, size,
+                activation=tf.tanh, output_activation=None):
     """
         Builds a feedforward neural network
 
@@ -32,19 +33,31 @@ def build_mlp(input_placeholder, output_size, scope, n_layers, size, activation=
 
         Hint: use tf.layers.dense
     """
-    # YOUR CODE HERE
     with tf.variable_scope(scope) as scope:
+        # define array to hold layers and add input layer to it
         layer_array = []
-        layer_array.append(tf.layers.dense(input_placeholder, size, activation, name='dense0'))
+        layer_array.append(tf.layers.dense(input_placeholder, size,
+                                            activation, name='dense0'))
 
+        # add n_layers hidden layers to it
         for i in range(1,n_layers+1):
-            layer_array.append(tf.layers.dense(layer_array[i-1], size, activation, name='dense'+str(i)))
+            # create new layer taking previous layer's output as input
+            layer_array.append(tf.layers.dense(layer_array[i-1], size,
+                                                activation, name='dense'+str(i)))
 
-        output = tf.layers.dense(layer_array[-1], output_size, output_activation, name='output')
+        # add the output layer having no activation
+        output = tf.layers.dense(layer_array[-1], output_size,
+                                output_activation, name='output')
 
     return output
 
 def pathlength(path):
+    """
+    Get pathlength for a trajectory
+
+    path: dict containing observations, actions
+          and rewards for a trajectory
+    """
     return len(path["reward"])
 
 def setup_logger(logdir, locals_):
@@ -61,32 +74,57 @@ class Agent(object):
     Defines computation graph, samples trajectories,
     estimates returns, and updates policy parameters
     """
-    def __init__(self, computation_graph_args, sample_trajectory_args, estimate_return_args):
-        super(Agent, self).__init__() # similar to super().__init__() # not sure what this is
-        self.ob_dim = computation_graph_args['ob_dim'] # get observation dim
-        self.ac_dim = computation_graph_args['ac_dim'] # get action dim
-        self.discrete = computation_graph_args['discrete'] # whether actions are discrete or continuous
-        self.size = computation_graph_args['size'] # size of a hidden layer
-        self.n_layers = computation_graph_args['n_layers'] # no of hidden layers
+    def __init__(self, computation_graph_args,
+                sample_trajectory_args, estimate_return_args):
+        """
+        Init the agent
+
+        computation_graph_args: dict containing args for computation graph
+        sample_trajectory_args: dict containing args for sampling trajectories
+        estimate_return_args: dict containing args for estimating returns
+        """
+
+        # similar to super().__init__() # not sure what this is
+        super(Agent, self).__init__()
+
+        # get observation and action dims
+        self.ob_dim = computation_graph_args['ob_dim']
+        self.ac_dim = computation_graph_args['ac_dim']
+
+        # whether actions are discrete or continuous
+        self.discrete = computation_graph_args['discrete']
+
+        # no of hidden units in each layer and number of layers
+        self.size = computation_graph_args['size']
+        self.n_layers = computation_graph_args['n_layers']
+
+        # get the learning rate for optimizer
         self.learning_rate = computation_graph_args['learning_rate']
 
-        self.animate = sample_trajectory_args['animate'] # whether to animate ?mujoco
-        self.max_path_length = sample_trajectory_args['max_path_length'] # maximum length of episode
-        self.min_timesteps_per_batch = sample_trajectory_args['min_timesteps_per_batch'] # min timesteps
+        # whether to show simulator animations
+        self.animate = sample_trajectory_args['animate']
 
-        self.gamma = estimate_return_args['gamma'] # discount for rewards
-        self.reward_to_go = estimate_return_args['reward_to_go'] # whether using reward to go
-        self.nn_baseline = estimate_return_args['nn_baseline'] # whether using nn baseline
-        self.normalize_advantages = estimate_return_args['normalize_advantages'] # whether normalizing advantages
+        # get the max path length and min timesteps per batch (batch size)
+        self.max_path_length = sample_trajectory_args['max_path_length']
+        self.min_timesteps_per_batch = sample_trajectory_args['min_timesteps_per_batch']
+
+        # discount factor and whether to use future rewards only
+        self.gamma = estimate_return_args['gamma']
+        self.reward_to_go = estimate_return_args['reward_to_go']
+
+        # whether to use nn baselines and normalize advantages
+        self.nn_baseline = estimate_return_args['nn_baseline']
+        self.normalize_advantages = estimate_return_args['normalize_advantages']
 
     def init_tf_sess(self):
         """Initialize the variables"""
         # set parallelism
         tf_config = tf.ConfigProto(inter_op_parallelism_threads=1, intra_op_parallelism_threads=1)
         # create tf session with chosen settings
+        # now we can access session using self.sess
         self.sess = tf.Session(config=tf_config)
         self.sess.__enter__() # equivalent to `with self.sess:`
-        # intialize global variables
+        # initialize global variables
         tf.global_variables_initializer().run() #pylint: disable=E1101
 
 
@@ -113,12 +151,16 @@ class Agent(object):
 
         # placeholder for actions
         if self.discrete:
+            # this will just contain index of action for each query state
             sy_ac_na = tf.placeholder(shape=[None, 1], name="ac", dtype=tf.int32)
         else:
+            # this will contain action of ac_dim according
+            # to env, sampled from a cont distribution
             sy_ac_na = tf.placeholder(shape=[None, self.ac_dim], name="ac", dtype=tf.float32)
 
-        # placeholder for advantages
+        # placeholder for advantages, a single number for each state
         sy_adv_n = tf.placeholder(shape=[None, 1], name='adv', dtype=tf.float32)
+
         return sy_ob_no, sy_ac_na, sy_adv_n
 
 
@@ -154,12 +196,24 @@ class Agent(object):
                 pass in self.size for the 'size' argument.
         """
         if self.discrete:
-            sy_logits_na = build_mlp(sy_ob_no, self.ac_dim, 'discrete_logits', self.n_layers, self.size)
+            # define operation to get action logits using nn of given specs
+            sy_logits_na = build_mlp(sy_ob_no, self.ac_dim, 'discrete_logits',
+                                    self.n_layers, self.size) #(bs, no of actions)
             return sy_logits_na
         else:
-            # YOUR_CODE_HERE
-            sy_mean = build_mlp(sy_ob_no, self.ac_dim, 'continuous_parameters', self.n_layers, self.size)
-            sy_logstd = tf.get_variable('logstd', dtype=tf.float32, shape=[self.ac_dim,], initializer=tf.truncated_normal_initializer())
+            # define operation to get mean of action space for each observation
+            sy_mean = build_mlp(sy_ob_no, self.ac_dim, 'continuous_parameters',
+                                 self.n_layers, self.size) #(bs, ac_dim)
+
+            # create a trainable variable for log standard deviation
+            # this does not depend on the input fed, rather is trained
+            # separately to make sampling better
+            sy_logstd = tf.get_variable('logstd', dtype=tf.float32,
+                                        shape=[self.ac_dim,],
+                                        initializer=tf.truncated_normal_initializer(),
+                                        trainable=True) #(ac_dim,)
+            # TEST THIS!
+
             return (sy_mean, sy_logstd)
 
     #                           ----------PROBLEM 2----------
@@ -187,23 +241,27 @@ class Agent(object):
 
                  This reduces the problem to just sampling z. (Hint: use tf.random_normal!)
         """
-        # raise NotImplementedError
         if self.discrete:
+            # the policy parameters correspond to raw action logits for each obs
             sy_logits_na = policy_parameters
-            # YOUR_CODE_HERE
+
+            # the best action corresponds to the index of max logit for each obs
             best_action_logit, best_action_index = tf.nn.top_k(sy_logits_na, k=1)
+
+            # sampled action is the index of max logit
             sy_sampled_ac = best_action_index
         else:
+            # unpack the policy parameters tuple to means and logstd
             sy_mean, sy_logstd = policy_parameters
-            # YOUR_CODE_HERE
+            # MOST PROBABLY WRONG, HERE I SHOULD TAKE EXP OF LOGSTD
             sy_sampled_ac = sy_mean + tf.transpose(sy_logstd * tf.random_normal())
         return sy_sampled_ac
 
 
     #                           ----------PROBLEM 2----------
     def get_log_prob(self, policy_parameters, sy_ac_na):
-        """ Constructs a symbolic operation for computing the log probability of a set of actions
-            that were actually taken according to the policy
+        """ Constructs a symbolic operation for computing the log probability
+            of a set of actions that were actually taken according to the policy
 
             arguments:
                 policy_parameters
@@ -225,19 +283,32 @@ class Agent(object):
                 For the continuous case, use the log probability under a multivariate gaussian.
         """
         if self.discrete:
+            # get logits of dims (bs, no of actions)
             sy_logits_na = policy_parameters
-            # YOUR_CODE_HERE
             self.logits_na = sy_logits_na
+
+            # get the logit corresponding to the max value
             best_action_value, _ = tf.nn.top_k(sy_logits_na, k=1)
+            self.best_action_value = best_action_value
+
+            # exponentiate to normalize numerator
             num = tf.math.exp(best_action_value)
             self.num = num
-            denum = tf.reduce_sum(tf.math.exp(sy_logits_na), axis=1, keepdims=True)
+
+            # sum of exponentiated logits forms denominator of probability
+            denum = tf.reduce_sum(tf.math.exp(sy_logits_na),
+                                    axis=1, keepdims=True)
             self.denum = denum
+
+            # divide the above num by denum and take log to get logprob
+            # here log e is taken
             sy_logprob_n = tf.math.log(num / denum)
-            self.logprob_n = sy_logprob_n
+            self.logprob_n = sy_logprob_n #(bs, )
+
         else:
             sy_mean, sy_logstd = policy_parameters
             # YOUR_CODE_HERE
+            # MOST PROBABLY WRONG !!!!
             mvn = tfp.distributions.MultivariateNormalDiag(loc=sy_mean, scale_diag=tfp.stats.covariance(sy_mean))
             sy_logprob_n = mvn.log_prob(sy_ac_na)
             self.logprob_n = sy_logprob_n
@@ -265,29 +336,36 @@ class Agent(object):
                 to get the policy gradient.
         """
         # get placeholders for observations, actions and advantages
+        # TODO: find purpose of defining a placeholder for action
+        # advantage placeholder is used to feed in the adv computed by self.compute_advantage()
         self.sy_ob_no, self.sy_ac_na, self.sy_adv_n = self.define_placeholders()
 
-        # The policy takes in an observation and produces a distribution over the action space
+        # policy takes in observations and produces
+        # a distribution over action space
         self.policy_parameters = self.policy_forward_pass(self.sy_ob_no)
 
-        # We can sample actions from this action distribution.
-        # This will be called in Agent.sample_trajectory() where we generate a rollout.
+        # define operation to sample actions from this action distribution.
+        # This will be called in Agent.sample_trajectory()
+        #  where we generate a rollout.
         self.sy_sampled_ac = self.sample_action(self.policy_parameters)
 
-        # We can also compute the logprob of the actions that were actually taken by the policy
-        # This is used in the loss function.
-        self.sy_logprob_n = self.get_log_prob(self.policy_parameters, self.sy_ac_na)
-
+        # define operation to compute the logprob of the actions that were
+        # actually taken by the policy, This is used in the loss function.
+        self.sy_logprob_n = self.get_log_prob(self.policy_parameters,
+                                                self.sy_sampled_ac)
 
         #                           ----------PROBLEM 2----------
         # Loss Function and Training Operation
 
-        # YOUR CODE HERE
         # sy_adv_n is [batch_size, 1] and sy_logprob_n is [batch_size]
-        loss = -1 * tf.reduce_mean(tf.matmul(tf.transpose(self.sy_logprob_n), self.sy_adv_n))
-        self.loss = loss
+        # this seems to only take a single trajectory for now, and is a
+        # biased estimator, the reduce mean is not even needed, can just take a slice Instead
+        # POTENTIAL BUG !!!!
+        self.loss =  -1 * tf.reduce_mean(tf.matmul(tf.transpose(self.sy_logprob_n), self.sy_adv_n))
         #loss = None
-        self.update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(loss)
+
+        # define the optimizer operation
+        self.update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(self.loss)
 
 
         #                           ----------PROBLEM 6----------
@@ -311,53 +389,133 @@ class Agent(object):
             self.baseline_update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(baseline_loss)
 
     def sample_trajectories(self, itr, env):
-        # Collect paths until we have enough timesteps
+        """
+        Collect paths until we have enough timesteps
+
+        itr: epoch number (to periodically show simulator)
+        env:
+        """
+
+        # hold total timesteps for which data is collected
         timesteps_this_batch = 0
+
+        # list of dicts containing observations,
+        # actions and rewards for each trajectory
         paths = []
+
+        # run till collect enough data
         while True:
+            # animate only when paths are not empty and at gaps of 10 iterations
             animate_this_episode=(len(paths)==0 and (itr % 10 == 0) and self.animate)
+
+            # get a dict of observation, reward and actions and append it to paths
             path = self.sample_trajectory(env, animate_this_episode)
             paths.append(path)
+
+            # stop collecting data if total timesteps collected
+            # exceed the batch size
             timesteps_this_batch += pathlength(path)
             if timesteps_this_batch > self.min_timesteps_per_batch:
                 break
+
         return paths, timesteps_this_batch
 
     def sample_trajectory(self, env, animate_this_episode):
+        """
+        Sample a single trajectory till episode ends
+
+        env: mujoco environment to use
+        animate_this_episode: whether to animate this sampling
+        """
+
+        # obtain the reset state
         ob = env.reset()
+
+        # hold observations, actions, rewards by policy and no of steps
         obs, acs, rewards = [], [], []
         steps = 0
 
-        with tf.Session() as sess:
-            sess.run(tf.global_variables_initializer())
-            while True:
-                if animate_this_episode:
-                    env.render()
-                    time.sleep(0.1)
-                obs.append(ob)
+        # run till end of episode
+        while True:
+            # animate the episode if required
+            if animate_this_episode:
+                env.render()
+                time.sleep(0.1)
 
-            #                           ----------PROBLEM 3----------
-            #raise NotImplementedError
+            # append observation on which
+            # we will do computations
+            obs.append(ob)
 
-                #ac = sess.run([self.sy_sampled_ac], feed_dict={self.sy_ob_no: obs[None, :]})
-                ac = sess.run([self.sy_sampled_ac], feed_dict={self.sy_ob_no: [obs[-1]]})
-                ac = ac[0]
+        #                           ----------PROBLEM 3----------
+            #print('#debug obs: ', obs)
+            #print('#debug obs.shape: ', np.asarray(obs).shape)
+
+            # get the action corresponding to the last observation
+            # adding one extra dimension to the observation for batch size
+            ac = self.sess.run(self.sy_sampled_ac, feed_dict={self.sy_ob_no:[obs[-1]]})
+            #ac, pp, best_act, logits, denum,num, logprob_n = self.sess.run([self.sy_sampled_ac, self.policy_parameters, self.best_action_value, self.logits_na, self.denum, self.num, self.logprob_n], feed_dict={self.sy_ob_no: [obs[-1]]})
+            #print('#debug ac: ', np.asarray(ac))
+            #print('#debug ac.shape: ', np.asarray(ac).shape)
+
+            #print('#debug pp: ', np.asarray(pp))
+            #print('#debug pp.shape: ', np.asarray(pp).shape)
+            #print('#debug best_act: ', best_act)
+            #print('#debug best_act.shape: ', np.asarray(best_act).shape)
+            #print('#debug logits: ', logits)
+
+            #print('#debug num: ', num)
+            #print('#debug denum: ', denum)
+            #print('#debug logprob: ', logprob_n)
+
+            # as we are getting action for one observation at a time,
+            # form a function that supports getting a batch, remove
+            # the extra batch size dimension from action
+            ac = ac[0]
+
+
+            # append action suggested by policy
+            if self.discrete:
+                # simulator for discrete is not accepting
+                # [index], instead needs index only
+                # hence, only keep index if discrete
                 acs.append(ac[0])
-                #print("#debug ac: ", ac)
-                ob, rew, done, _ = env.step(ac[0][0])
-                rewards.append(rew)
+            else:
+                # copy action as it is
+                acs.append(ac)
 
-                steps += 1
-                if steps % 5 == 0:
-                    print("#debug steps: ", steps)
-                if done or steps > self.max_path_length:
-                    break
+            # exit()
+            # FOLLOWING CODE WRONG!!!!
+            # append action suggested by policy
 
+            #print("#debug acs: ", acs)
+            #print('#debug acs.shape: ', np.asarray(acs).shape)
+
+
+            # run the action in simulator and get next state,
+            # reward, done status
+            ob, rew, done, _ = env.step(np.asarray(acs[-1]))
+            #print('#debug ob: ', ob)
+            #print('#debug ob.shape: ', ob.shape)
+            #print('#debug rew: ', rew)
+
+            # append reward for current action
+            rewards.append(rew)
+
+            # increment steps to print sampling progress at regular intervals
+            # and exit if done or steps exceed path length
+            steps += 1
+            if steps % 15 == 0:
+                print("#debug steps: ", steps)
+            if done or steps == self.max_path_length:
+                break
+
+        # format obs: [[obs1], ..] for both
+        # format reward: [rew1, ..] for both
+        # format action: [ind1, ..] (discrete), [[ac1], ..] (cont.)
         path = {"observation" : np.array(obs, dtype=np.float32),
                 "reward" : np.array(rewards, dtype=np.float32),
                 "action" : np.array(acs, dtype=np.float32)}
         return path
-
 
     #                           ----------PROBLEM 3----------
 
@@ -428,48 +586,86 @@ class Agent(object):
             like the 'ob_no' and 'ac_na' above.
         """
         # YOUR_CODE_HERE
-        if self.reward_to_go:
-            #print("#debug re_n: ", re_n)
-            q_n = []
-            for i in range(len(re_n)):
-                q_n.append([])
-                for j in range(len(re_n[i])):
-                    q_n[i].append(0)
+        # print("#debug re_n", re_n)
+        #exit()
 
-            for num_trajectory in range(len(re_n)):
-                for num_reward in range(len(re_n[num_trajectory])):
-                    cur_reward = 0
-                    for i in range(num_reward, len(re_n[num_trajectory])):
-                        cur_reward += re_n[num_trajectory][i] * (self.gamma ** (i-num_reward))
-                    q_n[num_trajectory][num_reward] = cur_reward
-            q_n_single = []
+        # if using rewards from future only
+        if self.reward_to_go:
+
+            # hold q_values in same format as re_n
+            q_n = []
+
+            # create a zeros array like re_n
+            for index, reward_arr in enumerate(re_n):
+                q_n.append(np.zeros_like(reward_arr))
+
+            # iterate over all trajectories in re_n
+            for trajectory in range(len(re_n)):
+
+                # iterate over all timesteps in trajectory
+                for timestep in range(len(re_n[trajectory])):
+
+                    # hold value for current timestep
+                    cur_value = 0
+
+                    # iterate from current timestep till end
+                    for reward_index in range(timestep, len(re_n[trajectory])):
+
+                        # update cur value acc to r(t) * (y ** (t - t')
+                        cur_value += re_n[trajectory][reward_index] * (self.gamma ** (reward_index - timestep))
+
+                    q_n[trajectory][timestep] = cur_value
+
             #print("#debug q_n: ", q_n)
+
+            # hold q values flattened to one dimension
+            q_n_single = []
+
+            # flatten q values to single dimension
             for trajectory in q_n:
                 for q_value in trajectory:
                     q_n_single.append(q_value)
+
+        # if using total reward
         else:
-            #print("#debug re_n: ", re_n)
+            # hold q_values in same format as re_n
             q_n = []
-            for i in range(len(re_n)):
-                q_n.append([])
-                for j in range(len(re_n[i])):
-                    q_n[i].append(0)
+
+            # create a zeros array like re_n
+            for index, reward_arr in enumerate(re_n):
+                q_n.append(np.zeros_like(reward_arr))
 
             #print("#debug re_n: ", re_n)
             #print("#debug re_n.shape", re_n.shape)
             #print("#debug q_n: ", q_n)
-            for trajectory in range(len(re_n)):
-                sum_reward = 0
-                for num_reward in range(len(re_n[trajectory])):
-                    sum_reward += re_n[trajectory][num_reward] * (self.gamma ** num_reward)
-                q_n[trajectory] = q_n[trajectory] + sum_reward
 
-            q_n_single = []
+            # iterate over trajectories
+            for trajectory in range(len(re_n)):
+
+                # hold reward for a trajectory
+                tr_reward = 0
+
+                # iterate over all timesteps in trajectory
+                for timestep in range(len(re_n[trajectory])):
+
+                    # get reward of trajectory acc to r(t) * (y ** t)
+                    tr_reward += re_n[trajectory][timestep] * (self.gamma ** timestep)
+
+                # copy tr_reward to all timesteps of current trajectory
+                q_n[trajectory] = q_n[trajectory] + tr_reward
+
             #print("#debug q_n: ", q_n)
+
+            # hold q values flattened to one dimension
+            q_n_single = []
+
+            # flatten q values to single dimension
             for trajectory in q_n:
                 for q_value in trajectory:
                     q_n_single.append(q_value)
+
         #print("#debug q_n_single: ", q_n_single)
+
         return np.asarray(q_n_single)
 
     def compute_advantage(self, ob_no, q_n):
@@ -526,6 +722,7 @@ class Agent(object):
                 adv_n: shape: (sum_of_path_lengths). A single vector for the estimated
                     advantages whose length is the sum of the lengths of the paths
         """
+        # get q values and advantages for each timestep
         q_n = self.sum_of_rewards(re_n)
         adv_n = self.compute_advantage(ob_no, q_n)
 
@@ -535,8 +732,8 @@ class Agent(object):
         if self.normalize_advantages:
             # On the next line, implement a trick which is known empirically to reduce variance
             # in policy gradient methods: normalize adv_n to have mean zero and std=1.
-            raise NotImplementedError
-            adv_n = None # YOUR_CODE_HERE
+            adv_n = adv_n - np.mean(adv_n)
+            adv_n = adv_n / np.std(adv_n)
         return q_n, adv_n
 
     def update_parameters(self, ob_no, ac_na, q_n, adv_n):
@@ -585,19 +782,21 @@ class Agent(object):
         # For debug purposes, you may wish to save the value of the loss function before
         # and after an update, and then log them below.
 
-        # YOUR_CODE_HERE
-        with tf.Session() as sess:
-            sess.run(tf.global_variables_initializer())
-            logits, num, denum, logprob, _, loss = sess.run([self.logits_na,self.num, self.denum, self.logprob_n, self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
-            #print("#debug logits_na: ", logits)
-            print("#debug loss: ", loss)
-            #print("#debug num: ", num)
-            #print("#debug numshape", num.shape)
-            #print("#debug denum: ", denum)
-            #print("#debug denumshape", denum.shape)
-            #print("#debug logprob: ", logprob)
-            #print("#debug logprob", logprob.shape)
-
+        logits, num, denum, logprob, _, loss = self.sess.run([self.logits_na, self.num, self.denum, self.logprob_n, self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
+        #print("#debug logits_na: ", logits)
+        print("#debug loss: ", loss)
+        #print("#debug num: ", num)
+        #print("#debug numshape", num.shape)
+        #print("#debug denum: ", denum)
+        #print("#debug denumshape", denum.shape)
+        #print("#debug logprob: ", logprob)
+        #print("#debug logprob", logprob.shape)
+        #variables_names = [v.name for v in tf.trainable_variables()]
+        #values = sess.run(variables_names)
+        #for k, v in zip(variables_names, values):
+            #print("Variable: ", k)
+            #print("Shape: ", v.shape)
+            #print(v)
 
 # Function that actually runs policy gradient
 def train_PG(
@@ -620,40 +819,52 @@ def train_PG(
     """
     Used to perform the actual training for policy gradient
     parameters passed specify algorithm's hyperparameters and environment
+
+    exp_name: name of experiment
+    env_name: name of mujoco environment
+    n_iter: no of epochs to run
+    gamma: discount
+    min_timesteps_per_batch: ?
+    max_path_length: set a max path length for simulation, else use default
+    learning_rate: learning rate to use for optimization
+    reward_to_go: whether to only use rewards from the future
+    animate: whether to render the simulator
+    logdir: directory to save logs in
+    normalize_advantages: whether to normalize advantages
+    nn_baseline: whether to use baselines
+    seed: the random seed to use
+    n_layers: no of hidden layers used in nn
+    size: no of hidden units in each layer
     """
 
-    # save start time
+    # save start time and setup logger in specified directory
     start = time.time()
-
-    # Set Up Logger
     setup_logger(logdir, locals())
 
-    # Set Up Env
     # Make the gym environment
     env = gym.make(env_name)
 
-    # Set random seeds
-    # set default graph's random seed. output of ops will be same across sessions
+    # set random seeds for tf, numpy and mujoco
+    # output of ops will be same across sessions
     tf.set_random_seed(seed)
-    # set same seed for numpy's random seed
     np.random.seed(seed)
-    # set seed for ?env gym
     env.seed(seed)
 
     # Maximum length for episodes
     max_path_length = max_path_length or env.spec.max_episode_steps
 
     # Is this env continuous, or self.discrete?
-    # will return true if env's action space is discrete (an instance of gym.spaces.discrete)
+    # will return true if env's action space is
+    # discrete (an instance of gym.spaces.discrete)
     discrete = isinstance(env.action_space, gym.spaces.Discrete)
-    print("#debug discrete: ", discrete)
+    #print("#debug discrete: ", discrete)
 
     # Observation and action sizes
     ob_dim = env.observation_space.shape[0]
-    print("#debug ob_dim: ", ob_dim)
+    #print("#debug ob_dim: ", ob_dim)
     ac_dim = env.action_space.n if discrete else env.action_space.shape[0]
-    print("#debug ac_dim: ", ac_dim)
-    print("debug action space: ", env.action_space)
+    #print("#debug ac_dim: ", ac_dim)
+    #print("debug action space: ", env.action_space)
 
     # Initialize Agent
     # add the arguments to separate dictionaries
@@ -692,20 +903,40 @@ def train_PG(
     # Training Loop
     total_timesteps = 0
     for itr in range(n_iter):
-        time.sleep(2)
+        # time.sleep(2)
+        # print epoch number
         print("********** Iteration %i ************"%itr)
+
+        # get list of dicts containing data for each trajectory and total number
+        # of timesteps for which data is collected for this epoch
         paths, timesteps_this_batch = agent.sample_trajectories(itr, env)
+
+        # give update when sampling ends and add batch timesteps to total
         print("Exited sampling!")
         total_timesteps += timesteps_this_batch
 
-        # Build arrays for observation, action for the policy gradient update by concatenating
-        # across paths
+        # Build arrays for observation, action for the policy gradient
+        # update by concatenating across paths
+
+        # ob_no is of form [total timesteps, ob_dim], each row containing a observation
         ob_no = np.concatenate([path["observation"] for path in paths])
+        # ac_na is of form [total_timesteps] for discrete DEBUG FOR CONT!!!
         ac_na = np.concatenate([path["action"] for path in paths])
+        # re_n has each element an array of rewards for a trajectory
         re_n = [path["reward"] for path in paths]
-        #print("#debug re_n: ", re_n)
+
+        # debug info
+        # print("#debug re_n: ", np.asarray(re_n))
+        # print('#debug re_n.shape: ', np.asarray(re_n).shape)
+        # print('#debug ob_no: ', ob_no)
+        # print('#debug ob_no.shape: ', ob_no.shape)
+        # print('#debug ac_na: ', ac_na)
+        # print('#debug ac_na.shape: ', ac_na.shape)
+        # exit()
+
 
         q_n, adv_n = agent.estimate_return(ob_no, re_n)
+
         agent.update_parameters(ob_no, ac_na, q_n, adv_n)
 
         # Log diagnostics
@@ -729,21 +960,39 @@ def main():
     # Handle command line arguments
     import argparse
     parser = argparse.ArgumentParser()
+
+    # get the gym environment name and experiment name
     parser.add_argument('env_name', type=str)
     parser.add_argument('--exp_name', type=str, default='vpg')
+
+    # Whether to render the simulator and the discount to use
     parser.add_argument('--render', action='store_true')
     parser.add_argument('--discount', type=float, default=1.0)
+
+    # number of training epochs and batch size
     parser.add_argument('--n_iter', '-n', type=int, default=100)
     parser.add_argument('--batch_size', '-b', type=int, default=1000)
+
+    # episode length and learning rate to use
     parser.add_argument('--ep_len', '-ep', type=float, default=-1.)
     parser.add_argument('--learning_rate', '-lr', type=float, default=5e-3)
+
+    # whether to use reward to go and normalize advantages
     parser.add_argument('--reward_to_go', '-rtg', action='store_true')
     parser.add_argument('--dont_normalize_advantages', '-dna', action='store_true')
+
+    # Whether to use baseline
     parser.add_argument('--nn_baseline', '-bl', action='store_true')
+
+    # the random seed, and number of experiments
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--n_experiments', '-e', type=int, default=1)
+
+    # no of hidden layer of nn, and the no of units in each layer
     parser.add_argument('--n_layers', '-l', type=int, default=2)
     parser.add_argument('--size', '-s', type=int, default=64)
+
+    # parse arguments
     args = parser.parse_args()
 
     # Create directory to save log file
@@ -754,7 +1003,7 @@ def main():
     if not(os.path.exists(logdir)):
         os.makedirs(logdir)
 
-    # get max path length from cli args
+    # get path length from cli if specified, else set to none
     max_path_length = args.ep_len if args.ep_len > 0 else None
 
     # array for processes
@@ -762,8 +1011,10 @@ def main():
 
     # run experiment with different seeds
     # in parallel
-    #for e in range(args.n_experiments):
-    for e in range(1):
+    for e in range(args.n_experiments):
+
+    # set to one to first debug
+    #for e in range(1):
         seed = args.seed + 10*e
         print('Running experiment with seed %d'%seed)
 
@@ -785,6 +1036,7 @@ def main():
                 n_layers=args.n_layers,
                 size=args.size
                 )
+
         # # Awkward hacky process runs, because Tensorflow does not like
         # # repeatedly calling train_PG in the same thread.
         p = Process(target=train_func, args=tuple())
