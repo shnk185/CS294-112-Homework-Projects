@@ -12,6 +12,7 @@ import os
 import time
 import inspect
 from multiprocessing import Process
+import math
 
 # Utilities
 def build_mlp(input_placeholder, output_size, scope, n_layers, size,
@@ -63,6 +64,7 @@ def pathlength(path):
 def setup_logger(logdir, locals_):
     # Configure output directory for logging
     logz.configure_output_dir(logdir)
+
     # Log experimental parameters
     args = inspect.getargspec(train_PG)[0]
     params = {k: locals_[k] if k in locals_ else None for k in args}
@@ -84,7 +86,7 @@ class Agent(object):
         estimate_return_args: dict containing args for estimating returns
         """
 
-        # similar to super().__init__() # not sure what this is
+        # similar to super().__init__()
         super(Agent, self).__init__()
 
         # get observation and action dims
@@ -120,12 +122,19 @@ class Agent(object):
         """Initialize the variables"""
         # set parallelism
         tf_config = tf.ConfigProto(inter_op_parallelism_threads=1, intra_op_parallelism_threads=1)
+
         # create tf session with chosen settings
         # now we can access session using self.sess
         self.sess = tf.Session(config=tf_config)
         self.sess.__enter__() # equivalent to `with self.sess:`
+
         # initialize global variables
         tf.global_variables_initializer().run() #pylint: disable=E1101
+
+        # save graph
+        saver = tf.train.Saver()
+        saver.save(self.sess, 'mymodel')
+        writer = tf.summary.FileWriter('./graphs/policy-gradient', tf.get_default_graph())
 
 
     #                           ----------PROBLEM 2----------
@@ -202,19 +211,27 @@ class Agent(object):
             return sy_logits_na
         else:
             # define operation to get mean of action space for each observation
-            sy_mean = build_mlp(sy_ob_no, self.ac_dim, 'continuous_parameters',
+            sy_mean = build_mlp(sy_ob_no, self.ac_dim, 'gaussian_mean',
                                  self.n_layers, self.size) #(bs, ac_dim)
 
             # create a trainable variable for log standard deviation
             # this does not depend on the input fed, rather is trained
             # separately to make sampling better
+            # use truncated normal mean = 0 std = 1 for the log of the std
+            # this means std has centre at 1 and std = e (e ** logstd)
+
+            #sy_std = tf.get_variable('std', dtype=tf.float32,
+            #                                shape=(self.ac_dim,),
+            #                                initializer=tf.random_uniform_initializer(minval=0),
+            #                                trainable=True)
+            #sy_logstd = tf.math.log(sy_std)
             sy_logstd = tf.get_variable('logstd', dtype=tf.float32,
-                                        shape=[self.ac_dim,],
+                                        shape=(self.ac_dim,),
                                         initializer=tf.truncated_normal_initializer(),
                                         trainable=True) #(ac_dim,)
-            # TEST THIS!
 
             return (sy_mean, sy_logstd)
+            #return (sy_mean, sy_std)
 
     #                           ----------PROBLEM 2----------
     def sample_action(self, policy_parameters):
@@ -253,8 +270,17 @@ class Agent(object):
         else:
             # unpack the policy parameters tuple to means and logstd
             sy_mean, sy_logstd = policy_parameters
-            # MOST PROBABLY WRONG, HERE I SHOULD TAKE EXP OF LOGSTD
-            sy_sampled_ac = sy_mean + tf.transpose(sy_logstd * tf.random_normal())
+
+            # use same z across action dimension and do elementwise multiplication
+            # with exponentiated log standard deviation, then take it's
+            # transpose to broadcast along batch axis
+            #self.random_num = tf.random_normal(shape=())
+            #sy_sampled_ac = sy_mean + tf.transpose(tf.math.exp(sy_logstd) * self.random_num)
+            #sy_sampled_ac = sy_mean + tf.transpose(sy_logstd * self.random_num)
+            mvn = tf.contrib.distributions.MultivariateNormalDiag(loc=sy_mean,
+                                                                scale_diag=tf.math.exp(sy_logstd))
+            sy_sampled_ac = mvn.sample()
+
         return sy_sampled_ac
 
 
@@ -302,16 +328,26 @@ class Agent(object):
 
             # divide the above num by denum and take log to get logprob
             # here log e is taken
-            sy_logprob_n = tf.math.log(num / denum)
-            self.logprob_n = sy_logprob_n #(bs, )
+            sy_logprob_n = tf.math.log(num / denum) #(bs, )
+            #self.logprob_n = sy_logprob_n #(bs, )
 
         else:
             sy_mean, sy_logstd = policy_parameters
-            # YOUR_CODE_HERE
-            # MOST PROBABLY WRONG !!!!
-            mvn = tfp.distributions.MultivariateNormalDiag(loc=sy_mean, scale_diag=tfp.stats.covariance(sy_mean))
-            sy_logprob_n = mvn.log_prob(sy_ac_na)
-            self.logprob_n = sy_logprob_n
+
+            mvn = tf.contrib.distributions.MultivariateNormalDiag(loc=sy_mean,
+                                                                scale_diag=tf.math.exp(sy_logstd))
+            sy_logprob_n = tf.transpose([mvn.log_prob(sy_ac_na, name='get_log_probability')])
+
+            #sy_logprob_n = mvn.log_prob(sy_mean + tf.transpose(tf.math.exp(sy_logstd) * tf.random_normal(shape=())),
+            #                            name='get_log_probability')
+
+            #sy_logprob_n = (sy_ac_na + sy_mean) * tf.random_normal(shape=())
+
+            ## SY_MEAN GETTING CANCELLED!!
+            '''num = tf.math.exp((-0.5)*(((sy_mean+tf.transpose(sy_logstd*tf.random_normal()))-sy_mean)/sy_logstd) ** 2)
+            denum = sy_logstd * ((2 * math.pi) ** 0.5)
+            sy_logprob_n = tf.math.log(num/denum)'''
+
         return sy_logprob_n
 
     def build_computation_graph(self):
@@ -344,25 +380,30 @@ class Agent(object):
         # a distribution over action space
         self.policy_parameters = self.policy_forward_pass(self.sy_ob_no)
 
+
         # define operation to sample actions from this action distribution.
         # This will be called in Agent.sample_trajectory()
         #  where we generate a rollout.
         self.sy_sampled_ac = self.sample_action(self.policy_parameters)
+
 
         # define operation to compute the logprob of the actions that were
         # actually taken by the policy, This is used in the loss function.
         self.sy_logprob_n = self.get_log_prob(self.policy_parameters,
                                                 self.sy_sampled_ac)
 
+
         #                           ----------PROBLEM 2----------
         # Loss Function and Training Operation
 
-        # sy_adv_n is [batch_size, 1] and sy_logprob_n is [batch_size]
-        # this seems to only take a single trajectory for now, and is a
-        # biased estimator, the reduce mean is not even needed, can just take a slice Instead
-        # POTENTIAL BUG !!!!
-        self.loss =  -1 * tf.reduce_mean(tf.matmul(tf.transpose(self.sy_logprob_n), self.sy_adv_n))
-        #loss = None
+        # sy_adv_n is [batch_size, 1] and sy_logprob_n is [batch_size, 1]
+        # sy_adv_n is flattened advantage over all timesteps, which contains
+        # many trajectories sampled, so this is an unbiased estimator of
+        # current loss, and reduce mean is used just to remove extra outer
+        # dimension
+        self.loss =  -1 * tf.matmul(tf.transpose(self.sy_logprob_n),
+                                                                self.sy_adv_n)[0][0]
+        #self.loss = -1 * tf.reduce_mean(self.sy_logprob_n)
 
         # define the optimizer operation
         self.update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(self.loss)
@@ -418,6 +459,7 @@ class Agent(object):
             if timesteps_this_batch > self.min_timesteps_per_batch:
                 break
 
+
         return paths, timesteps_this_batch
 
     def sample_trajectory(self, env, animate_this_episode):
@@ -447,31 +489,34 @@ class Agent(object):
             obs.append(ob)
 
         #                           ----------PROBLEM 3----------
-            #print('#debug obs: ', obs)
-            #print('#debug obs.shape: ', np.asarray(obs).shape)
 
             # get the action corresponding to the last observation
             # adding one extra dimension to the observation for batch size
-            ac = self.sess.run(self.sy_sampled_ac, feed_dict={self.sy_ob_no:[obs[-1]]})
-            #ac, pp, best_act, logits, denum,num, logprob_n = self.sess.run([self.sy_sampled_ac, self.policy_parameters, self.best_action_value, self.logits_na, self.denum, self.num, self.logprob_n], feed_dict={self.sy_ob_no: [obs[-1]]})
+            ac, pp, logprob_n = self.sess.run([self.sy_sampled_ac,
+                                            self.policy_parameters,
+                                            self.sy_logprob_n],
+                                            feed_dict={self.sy_ob_no: [obs[-1]]})
+
+            #print('#debug mean value of gaussian: ', np.asarray(pp[0]))
+            #print('#debug pp means value of gaussian shape: ', np.asarray(pp[0]).shape)
+            #print('#debug pp log standard deviation: ', np.asarray(pp[1]))
+            #print('#debug pp log standard deviation shape: ', np.asarray(pp[1]).shape)
+            #print('#debug pp standard deviation: ', np.exp(np.asarray(pp[1])))
+            #print('#debug pp standard deviation shape: ', np.exp(np.asarray(pp[1])).shape)
+
             #print('#debug ac: ', np.asarray(ac))
             #print('#debug ac.shape: ', np.asarray(ac).shape)
-
-            #print('#debug pp: ', np.asarray(pp))
-            #print('#debug pp.shape: ', np.asarray(pp).shape)
-            #print('#debug best_act: ', best_act)
-            #print('#debug best_act.shape: ', np.asarray(best_act).shape)
-            #print('#debug logits: ', logits)
-
-            #print('#debug num: ', num)
-            #print('#debug denum: ', denum)
             #print('#debug logprob: ', logprob_n)
+            #print('#debug logprob shape: ', np.asarray(logprob_n).shape)
+
+            '''if np.exp(np.asarray(pp[1]))[0] < 0:
+                print('#debug ERROR!: std out of range!')
+                exit()'''
 
             # as we are getting action for one observation at a time,
             # form a function that supports getting a batch, remove
             # the extra batch size dimension from action
             ac = ac[0]
-
 
             # append action suggested by policy
             if self.discrete:
@@ -483,20 +528,9 @@ class Agent(object):
                 # copy action as it is
                 acs.append(ac)
 
-            # exit()
-            # FOLLOWING CODE WRONG!!!!
-            # append action suggested by policy
-
-            #print("#debug acs: ", acs)
-            #print('#debug acs.shape: ', np.asarray(acs).shape)
-
-
             # run the action in simulator and get next state,
             # reward, done status
             ob, rew, done, _ = env.step(np.asarray(acs[-1]))
-            #print('#debug ob: ', ob)
-            #print('#debug ob.shape: ', ob.shape)
-            #print('#debug rew: ', rew)
 
             # append reward for current action
             rewards.append(rew)
@@ -515,6 +549,7 @@ class Agent(object):
         path = {"observation" : np.array(obs, dtype=np.float32),
                 "reward" : np.array(rewards, dtype=np.float32),
                 "action" : np.array(acs, dtype=np.float32)}
+
         return path
 
     #                           ----------PROBLEM 3----------
@@ -585,10 +620,6 @@ class Agent(object):
             Store the Q-values for all timesteps and all trajectories in a variable 'q_n',
             like the 'ob_no' and 'ac_na' above.
         """
-        # YOUR_CODE_HERE
-        # print("#debug re_n", re_n)
-        #exit()
-
         # if using rewards from future only
         if self.reward_to_go:
 
@@ -616,8 +647,6 @@ class Agent(object):
 
                     q_n[trajectory][timestep] = cur_value
 
-            #print("#debug q_n: ", q_n)
-
             # hold q values flattened to one dimension
             q_n_single = []
 
@@ -635,10 +664,6 @@ class Agent(object):
             for index, reward_arr in enumerate(re_n):
                 q_n.append(np.zeros_like(reward_arr))
 
-            #print("#debug re_n: ", re_n)
-            #print("#debug re_n.shape", re_n.shape)
-            #print("#debug q_n: ", q_n)
-
             # iterate over trajectories
             for trajectory in range(len(re_n)):
 
@@ -654,8 +679,6 @@ class Agent(object):
                 # copy tr_reward to all timesteps of current trajectory
                 q_n[trajectory] = q_n[trajectory] + tr_reward
 
-            #print("#debug q_n: ", q_n)
-
             # hold q values flattened to one dimension
             q_n_single = []
 
@@ -663,8 +686,6 @@ class Agent(object):
             for trajectory in q_n:
                 for q_value in trajectory:
                     q_n_single.append(q_value)
-
-        #print("#debug q_n_single: ", q_n_single)
 
         return np.asarray(q_n_single)
 
@@ -724,6 +745,7 @@ class Agent(object):
         """
         # get q values and advantages for each timestep
         q_n = self.sum_of_rewards(re_n)
+
         adv_n = self.compute_advantage(ob_no, q_n)
 
         #                           ----------PROBLEM 3----------
@@ -782,21 +804,24 @@ class Agent(object):
         # For debug purposes, you may wish to save the value of the loss function before
         # and after an update, and then log them below.
 
-        logits, num, denum, logprob, _, loss = self.sess.run([self.logits_na, self.num, self.denum, self.logprob_n, self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
-        #print("#debug logits_na: ", logits)
+        #logits, num, denum, logprob, _, loss = self.sess.run([self.logits_na, self.num, self.denum, self.sy_logprob_n, self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
+        logprob, _, loss = self.sess.run([self.sy_logprob_n,
+                                        self.update_op,
+                                         self.loss],
+                                          feed_dict={self.sy_ob_no:ob_no,
+                                          self.sy_adv_n:np.transpose([adv_n])})
+
+
         print("#debug loss: ", loss)
-        #print("#debug num: ", num)
-        #print("#debug numshape", num.shape)
-        #print("#debug denum: ", denum)
-        #print("#debug denumshape", denum.shape)
-        #print("#debug logprob: ", logprob)
-        #print("#debug logprob", logprob.shape)
-        #variables_names = [v.name for v in tf.trainable_variables()]
-        #values = sess.run(variables_names)
-        #for k, v in zip(variables_names, values):
-            #print("Variable: ", k)
-            #print("Shape: ", v.shape)
-            #print(v)
+
+        variables_names = [v.name for v in tf.trainable_variables()]
+        values = self.sess.run(variables_names)
+        for k, v in zip(variables_names, values):
+            print("Variable: ", k)
+            print("Shape: ", v.shape)
+            print(v)
+
+
 
 # Function that actually runs policy gradient
 def train_PG(
@@ -880,7 +905,7 @@ def train_PG(
     sample_trajectory_args = {
         'animate': animate,
         'max_path_length': max_path_length,
-        'min_timesteps_per_batch': min_timesteps_per_batch, # not sure what this is
+        'min_timesteps_per_batch': min_timesteps_per_batch,
     }
 
     estimate_return_args = {
@@ -891,13 +916,16 @@ def train_PG(
     }
 
     # Create object of Agent class with given cli args
-    agent = Agent(computation_graph_args, sample_trajectory_args, estimate_return_args)
+    agent = Agent(computation_graph_args, sample_trajectory_args,
+                    estimate_return_args)
 
     # build computation graph
     agent.build_computation_graph()
 
     # tensorflow: config, session, variable initialization
     agent.init_tf_sess()
+
+
 
 
     # Training Loop
@@ -926,16 +954,17 @@ def train_PG(
         re_n = [path["reward"] for path in paths]
 
         # debug info
-        # print("#debug re_n: ", np.asarray(re_n))
-        # print('#debug re_n.shape: ', np.asarray(re_n).shape)
-        # print('#debug ob_no: ', ob_no)
-        # print('#debug ob_no.shape: ', ob_no.shape)
-        # print('#debug ac_na: ', ac_na)
-        # print('#debug ac_na.shape: ', ac_na.shape)
-        # exit()
+        #print("#debug re_n: ", np.asarray(re_n))
+        #print('#debug re_n.shape: ', np.asarray(re_n).shape)
+        #print('#debug ob_no: ', ob_no)
+        #print('#debug ob_no.shape: ', ob_no.shape)
+        #print('#debug ac_na: ', ac_na)
+        #print('#debug ac_na.shape: ', ac_na.shape)
 
 
         q_n, adv_n = agent.estimate_return(ob_no, re_n)
+        #print('#debug  q_n: ', q_n)
+        #print('#debug adv_n: ', adv_n)
 
         agent.update_parameters(ob_no, ac_na, q_n, adv_n)
 
@@ -954,6 +983,8 @@ def train_PG(
         logz.log_tabular("TimestepsSoFar", total_timesteps)
         logz.dump_tabular()
         logz.pickle_tf_vars()
+
+    print('#debug time taken: ', time.time() - start)
 
 # Main function
 def main():
@@ -1011,10 +1042,10 @@ def main():
 
     # run experiment with different seeds
     # in parallel
-    for e in range(args.n_experiments):
+    # for e in range(args.n_experiments):
 
     # set to one to first debug
-    #for e in range(1):
+    for e in range(1):
         seed = args.seed + 10*e
         print('Running experiment with seed %d'%seed)
 
