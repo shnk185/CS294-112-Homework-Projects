@@ -70,6 +70,21 @@ def setup_logger(logdir, locals_):
     params = {k: locals_[k] if k in locals_ else None for k in args}
     logz.save_params(params)
 
+def flatten_array(arr):
+    """
+    Generate flat list from list of variable length 1-d lists
+    [[1,2], --> [1,2,3,4,5]
+    [3,4,5]]
+
+    arr: list to flatten
+    """
+    # generate flat list from list of variable length 1-d lists
+    flat_list = []
+    for one_d_list in arr:
+        for elem in one_d_list:
+            flat_list.append(elem)
+    return np.asarray(flat_list)
+
 # Class for Policy Gradient
 class Agent(object):
     """
@@ -215,23 +230,16 @@ class Agent(object):
                                  self.n_layers, self.size) #(bs, ac_dim)
 
             # create a trainable variable for log standard deviation
-            # this does not depend on the input fed, rather is trained
-            # separately to make sampling better
+            # this does not depend on the input fed
             # use truncated normal mean = 0 std = 1 for the log of the std
-            # this means std has centre at 1 and std = e (e ** logstd)
-
-            #sy_std = tf.get_variable('std', dtype=tf.float32,
-            #                                shape=(self.ac_dim,),
-            #                                initializer=tf.random_uniform_initializer(minval=0),
-            #                                trainable=True)
-            #sy_logstd = tf.math.log(sy_std)
-            sy_logstd = -1 * tf.get_variable('logstd', dtype=tf.float32,
+            # this means std has centre at 1 and std = e (range = [0, inf))
+            sy_logstd = tf.get_variable('logstd', dtype=tf.float32,
                                         shape=(self.ac_dim,),
-                                        initializer=tf.random_uniform_initializer(minval=0),
+                                        initializer=tf.truncated_normal_initializer(),
                                         trainable=True) #(ac_dim,)
 
+
             return (sy_mean, sy_logstd)
-            #return (sy_mean, sy_std)
 
     #                           ----------PROBLEM 2----------
     def sample_action(self, policy_parameters):
@@ -271,16 +279,18 @@ class Agent(object):
             # unpack the policy parameters tuple to means and logstd
             sy_mean, sy_logstd = policy_parameters
 
-            # use same z across action dimension and do elementwise multiplication
-            # with exponentiated log standard deviation, then take it's
-            # transpose to broadcast along batch axis
-            #self.random_num = tf.random_normal(shape=())
-            #sy_sampled_ac = sy_mean + tf.transpose(tf.ones_like(sy_logstd) * self.random_num)
-            #sy_sampled_ac = sy_mean + tf.transpose(sy_logstd * self.random_num)
+            # random noise to sample from gaussian using reparameterization trick
+            # note: same noise across dimension of actions
+            noise = tf.random_normal(shape=())
 
-            mvn = tf.contrib.distributions.MultivariateNormalDiag(loc=sy_mean,
-                                                                scale_diag=tf.math.exp(sy_logstd))
-            sy_sampled_ac = mvn.sample()
+            # multiply same noise to all dims of std, then broadcast
+            # across batches by adding after taking transpose
+            sy_sampled_ac = sy_mean + tf.transpose(
+                                                tf.math.exp(sy_logstd) * noise)
+
+            #mvn = tf.contrib.distributions.MultivariateNormalDiag(loc=sy_mean,
+                                                            #    scale_diag=tf.math.exp(sy_logstd))
+            #sy_sampled_ac = mvn.sample()
 
         return sy_sampled_ac
 
@@ -328,9 +338,8 @@ class Agent(object):
             self.denum = denum
 
             # divide the above num by denum and take log to get logprob
-            # here log e is taken
+            # note: here log e is taken
             sy_logprob_n = tf.math.log(num / denum) #(bs, )
-            #self.logprob_n = sy_logprob_n #(bs, )
 
         else:
             sy_mean, sy_logstd = policy_parameters
@@ -338,18 +347,6 @@ class Agent(object):
             mvn = tf.contrib.distributions.MultivariateNormalDiag(loc=sy_mean,
                                                                 scale_diag=tf.math.exp(sy_logstd))
             sy_logprob_n = tf.transpose([mvn.log_prob(sy_ac_na, name='get_log_probability')])
-
-            #sy_logprob_n = tf.transpose([tf.math.log(tf.losses.mean_squared_error(labels=sy_ac_na, predictions=sy_mean))])
-
-            #sy_logprob_n = mvn.log_prob(sy_mean + tf.transpose(tf.math.exp(sy_logstd) * tf.random_normal(shape=())),
-            #                            name='get_log_probability')
-
-            #sy_logprob_n = (sy_ac_na + sy_mean) * tf.random_normal(shape=())
-
-            ## SY_MEAN GETTING CANCELLED!!
-            '''num = tf.math.exp((-0.5)*(((sy_mean+tf.transpose(sy_logstd*tf.random_normal()))-sy_mean)/sy_logstd) ** 2)
-            denum = sy_logstd * ((2 * math.pi) ** 0.5)
-            sy_logprob_n = tf.math.log(num/denum)'''
 
         return sy_logprob_n
 
@@ -375,42 +372,42 @@ class Agent(object):
                 to get the policy gradient.
         """
         # get placeholders for observations, actions and advantages
-        # TODO: find purpose of defining a placeholder for action
-        # advantage placeholder is used to feed in the adv computed by self.compute_advantage()
+        # action ph is used to fool network into thinking actions are not from nn
+        # advantage ph is used to feed in the adv computed by compute_advantage()
         self.sy_ob_no, self.sy_ac_na, self.sy_adv_n = self.define_placeholders()
+        # sy_adv_na dims: (bs, 1)
 
         # policy takes in observations and produces
         # a distribution over action space
         self.policy_parameters = self.policy_forward_pass(self.sy_ob_no)
 
 
-        # define operation to sample actions from this action distribution.
-        # This will be called in Agent.sample_trajectory()
-        #  where we generate a rollout.
+        # define operation to sample actions from this action distribution
+        # called in Agent.sample_trajectory() where we generate a rollout.
         self.sy_sampled_ac = self.sample_action(self.policy_parameters)
 
 
         # define operation to compute the logprob of the actions that were
         # actually taken by the policy, This is used in the loss function.
         self.sy_logprob_n = self.get_log_prob(self.policy_parameters,
-                                                self.sy_ac_na)
+                                                self.sy_ac_na) #(bs, 1)
 
 
         #                           ----------PROBLEM 2----------
         # Loss Function and Training Operation
 
-        # sy_adv_n is [batch_size, 1] and sy_logprob_n is [batch_size, 1]
         # sy_adv_n is flattened advantage over all timesteps, which contains
-        # many trajectories sampled, so this is an unbiased estimator of
-        # current loss, and reduce mean is used just to remove extra outer
-        # dimension
-        self.loss =  -1 * tf.matmul(tf.transpose(self.sy_logprob_n),
-                                                self.sy_adv_n)[0][0]
+        # many trajectories sampled, so this is an unbiased estimator of loss
+        pseudo_loss = tf.matmul(tf.transpose(self.sy_logprob_n),self.sy_adv_n)
 
-        #self.loss = -1 * tf.reduce_mean(self.sy_logprob_n)
+        # reduce mean to remove extra dims from loss, alternatively
+        # just getting index [0][0] will work
+        self.pseudo_loss_scalar = -1 * tf.reduce_mean(pseudo_loss)
 
         # define the optimizer operation
-        self.update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(self.loss)
+        self.update_op = tf.train.AdamOptimizer(
+                                                self.learning_rate
+                                                ).minimize(self.pseudo_loss_scalar)
 
 
         #                           ----------PROBLEM 6----------
@@ -440,7 +437,6 @@ class Agent(object):
         itr: epoch number (to periodically show simulator)
         env:
         """
-
         # hold total timesteps for which data is collected
         timesteps_this_batch = 0
 
@@ -450,15 +446,15 @@ class Agent(object):
 
         # run till collect enough data
         while True:
+
             # animate only when paths are not empty and at gaps of 10 iterations
             animate_this_episode=(len(paths)==0 and (itr % 10 == 0) and self.animate)
 
-            # get a dict of observation, reward and actions and append it to paths
+            # get a dict of observation, reward and actions then append to paths
             path = self.sample_trajectory(env, animate_this_episode)
             paths.append(path)
 
-            # stop collecting data if total timesteps collected
-            # exceed the batch size
+            # stop gathering data if total timesteps collected exceed batch size
             timesteps_this_batch += pathlength(path)
             if timesteps_this_batch > self.min_timesteps_per_batch:
                 break
@@ -488,51 +484,29 @@ class Agent(object):
                 env.render()
                 time.sleep(0.1)
 
-            # append observation on which
-            # we will do computations
+            # append observation on which we will do computations
             obs.append(ob)
-
-        #                           ----------PROBLEM 3----------
 
             # get the action corresponding to the last observation
             # adding one extra dimension to the observation for batch size
-            ac, pp = self.sess.run([self.sy_sampled_ac,
-                                            self.policy_parameters],
-                                            feed_dict={self.sy_ob_no: [obs[-1]]})
+            ac = self.sess.run(self.sy_sampled_ac,
+                                feed_dict={self.sy_ob_no: [obs[-1]]})
 
-            #print('#debug mean value of gaussian: ', np.asarray(pp[0]))
-            #print('#debug pp means value of gaussian shape: ', np.asarray(pp[0]).shape)
-            #print('#debug pp log standard deviation: ', np.asarray(pp[1]))
-            #print('#debug pp log standard deviation shape: ', np.asarray(pp[1]).shape)
-            #print('#debug pp standard deviation: ', np.exp(np.asarray(pp[1])))
-            #print('#debug pp standard deviation shape: ', np.exp(np.asarray(pp[1])).shape)
-
-            #print('#debug ac: ', np.asarray(ac))
-            #print('#debug ac.shape: ', np.asarray(ac).shape)
-            #print('#debug logprob: ', logprob_n)
-            #print('#debug logprob shape: ', np.asarray(logprob_n).shape)
-
-            '''if np.exp(np.asarray(pp[1]))[0] < 0:
-                print('#debug ERROR!: std out of range!')
-                exit()'''
-
-            # as we are getting action for one observation at a time,
-            # form a function that supports getting a batch, remove
+            # we are getting action for one observation at a time,
+            # from a function that supports getting a batch, remove
             # the extra batch size dimension from action
             ac = ac[0]
 
             # append action suggested by policy
             if self.discrete:
-                # simulator for discrete is not accepting
-                # [index], instead needs index only
-                # hence, only keep index if discrete
+                # simulator for discrete is not accepting [index], instead
+                # needs index only hence, only keep index if discrete
                 acs.append(ac[0])
             else:
                 # copy action as it is
                 acs.append(ac)
 
-            # run the action in simulator and get next state,
-            # reward, done status
+            # run action in simulator and get next state, reward, done status
             ob, rew, done, _ = env.step(np.asarray(acs[-1]))
 
             # append reward for current action
@@ -546,16 +520,16 @@ class Agent(object):
             if done or steps == self.max_path_length:
                 break
 
+        # format of path dict:
         # format obs: [[obs1], ..] for both
         # format reward: [rew1, ..] for both
         # format action: [ind1, ..] (discrete), [[ac1], ..] (cont.)
+
         path = {"observation" : np.array(obs, dtype=np.float32),
                 "reward" : np.array(rewards, dtype=np.float32),
                 "action" : np.array(acs, dtype=np.float32)}
 
         return path
-
-    #                           ----------PROBLEM 3----------
 
     def sum_of_rewards(self, re_n):
         """
@@ -625,47 +599,31 @@ class Agent(object):
         """
         # if using rewards from future only
         if self.reward_to_go:
+            # create a zeros array like re_n, which will hold q_values
+            q_n = [np.zeros_like(one_d_arr) for one_d_arr in re_n]
 
-            # hold q_values in same format as re_n
-            q_n = []
-
-            # create a zeros array like re_n
-            for index, reward_arr in enumerate(re_n):
-                q_n.append(np.zeros_like(reward_arr))
-
-            # iterate over all trajectories in re_n
+            # iterate over trajectories and then timesteps in trajectories
             for trajectory in range(len(re_n)):
-
-                # iterate over all timesteps in trajectory
                 for timestep in range(len(re_n[trajectory])):
 
                     # hold value for current timestep
                     cur_value = 0
 
-                    # iterate from current timestep till end
+                    # iterate from current timestep till end, to get q_value
+                    # of current timestep acc to r(t) * (y ** (t - t')
                     for reward_index in range(timestep, len(re_n[trajectory])):
+                        cur_value += re_n[trajectory][reward_index] * (
+                                                                self.gamma ** (
+                                                                reward_index -
+                                                                timestep))
 
-                        # update cur value acc to r(t) * (y ** (t - t')
-                        cur_value += re_n[trajectory][reward_index] * (self.gamma ** (reward_index - timestep))
-
+                    # save value calculated for current timestep
                     q_n[trajectory][timestep] = cur_value
-
-            # hold q values flattened to one dimension
-            q_n_single = []
-
-            # flatten q values to single dimension
-            for trajectory in q_n:
-                for q_value in trajectory:
-                    q_n_single.append(q_value)
 
         # if using total reward
         else:
-            # hold q_values in same format as re_n
-            q_n = []
-
-            # create a zeros array like re_n
-            for index, reward_arr in enumerate(re_n):
-                q_n.append(np.zeros_like(reward_arr))
+            # create a zeros array like re_n, which will hold q_values
+            q_n = [np.zeros_like(one_d_arr) for one_d_arr in re_n]
 
             # iterate over trajectories
             for trajectory in range(len(re_n)):
@@ -673,24 +631,17 @@ class Agent(object):
                 # hold reward for a trajectory
                 tr_reward = 0
 
-                # iterate over all timesteps in trajectory
+                # iterate over all timesteps in trajectory, to get total reward
+                # of trajectory acc to r(t) * (y ** t)
                 for timestep in range(len(re_n[trajectory])):
-
-                    # get reward of trajectory acc to r(t) * (y ** t)
-                    tr_reward += re_n[trajectory][timestep] * (self.gamma ** timestep)
+                    tr_reward += re_n[trajectory][timestep] * (self.gamma
+                                                                ** timestep)
 
                 # copy tr_reward to all timesteps of current trajectory
                 q_n[trajectory] = q_n[trajectory] + tr_reward
 
-            # hold q values flattened to one dimension
-            q_n_single = []
-
-            # flatten q values to single dimension
-            for trajectory in q_n:
-                for q_value in trajectory:
-                    q_n_single.append(q_value)
-
-        return np.asarray(q_n_single)
+        # flatten q values to single dimension and return
+        return flatten_array(q_n)
 
     def compute_advantage(self, ob_no, q_n):
         """
@@ -808,27 +759,23 @@ class Agent(object):
         # and after an update, and then log them below.
 
         #logits, num, denum, logprob, _, loss = self.sess.run([self.logits_na, self.num, self.denum, self.sy_logprob_n, self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
-        logprob, _, loss, adv = self.sess.run([self.sy_logprob_n,
-                                        self.update_op,
-                                         self.loss,
-                                         self.sy_adv_n],
-                                          feed_dict={self.sy_ob_no:ob_no,
-                                          self.sy_adv_n:np.transpose([adv_n]),
-                                          self.sy_ac_na:ac_na})
+        _, loss = self.sess.run([self.update_op,
+                                self.pseudo_loss_scalar],
+                                feed_dict={self.sy_ob_no:ob_no,
+                                self.sy_adv_n:np.transpose([adv_n]),
+                                self.sy_ac_na:ac_na})
 
-        print('#debug logprob: ', logprob)
-        print('#debug adv: ', adv)
-        print('#debug logprob.shape: ', logprob.shape)
-        print('#debug adv.shape: ', adv.shape)
         print("#debug loss: ", loss)
 
+        '''
+        Uncomment to find values of all trainable variables
         variables_names = [v.name for v in tf.trainable_variables()]
         values = self.sess.run(variables_names)
         for k, v in zip(variables_names, values):
             print("Variable: ", k)
             print("Shape: ", v.shape)
             print(v)
-
+        '''
 
 
 # Function that actually runs policy gradient
@@ -886,9 +833,7 @@ def train_PG(
     # Maximum length for episodes
     max_path_length = max_path_length or env.spec.max_episode_steps
 
-    # Is this env continuous, or self.discrete?
-    # will return true if env's action space is
-    # discrete (an instance of gym.spaces.discrete)
+    # check if env's action space is discrete (instanceof gym.spaces.discrete)
     discrete = isinstance(env.action_space, gym.spaces.Discrete)
     #print("#debug discrete: ", discrete)
 
@@ -954,9 +899,10 @@ def train_PG(
         # Build arrays for observation, action for the policy gradient
         # update by concatenating across paths
 
-        # ob_no is of form [total timesteps, ob_dim], each row containing a observation
+        # ob_no has form [total timesteps, ob_dim], each row containing a observation
         ob_no = np.concatenate([path["observation"] for path in paths])
-        # ac_na is of form [total_timesteps] for discrete DEBUG FOR CONT!!!
+        # ac_na has form [total_timesteps] for discrete,
+        # [total_timesteps, ac_dim] for cont
         ac_na = np.concatenate([path["action"] for path in paths])
         # re_n has each element an array of rewards for a trajectory
         re_n = [path["reward"] for path in paths]
