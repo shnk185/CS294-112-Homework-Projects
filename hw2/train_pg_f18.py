@@ -225,9 +225,9 @@ class Agent(object):
             #                                initializer=tf.random_uniform_initializer(minval=0),
             #                                trainable=True)
             #sy_logstd = tf.math.log(sy_std)
-            sy_logstd = tf.get_variable('logstd', dtype=tf.float32,
+            sy_logstd = -1 * tf.get_variable('logstd', dtype=tf.float32,
                                         shape=(self.ac_dim,),
-                                        initializer=tf.truncated_normal_initializer(),
+                                        initializer=tf.random_uniform_initializer(minval=0),
                                         trainable=True) #(ac_dim,)
 
             return (sy_mean, sy_logstd)
@@ -275,8 +275,9 @@ class Agent(object):
             # with exponentiated log standard deviation, then take it's
             # transpose to broadcast along batch axis
             #self.random_num = tf.random_normal(shape=())
-            #sy_sampled_ac = sy_mean + tf.transpose(tf.math.exp(sy_logstd) * self.random_num)
+            #sy_sampled_ac = sy_mean + tf.transpose(tf.ones_like(sy_logstd) * self.random_num)
             #sy_sampled_ac = sy_mean + tf.transpose(sy_logstd * self.random_num)
+
             mvn = tf.contrib.distributions.MultivariateNormalDiag(loc=sy_mean,
                                                                 scale_diag=tf.math.exp(sy_logstd))
             sy_sampled_ac = mvn.sample()
@@ -338,6 +339,8 @@ class Agent(object):
                                                                 scale_diag=tf.math.exp(sy_logstd))
             sy_logprob_n = tf.transpose([mvn.log_prob(sy_ac_na, name='get_log_probability')])
 
+            #sy_logprob_n = tf.transpose([tf.math.log(tf.losses.mean_squared_error(labels=sy_ac_na, predictions=sy_mean))])
+
             #sy_logprob_n = mvn.log_prob(sy_mean + tf.transpose(tf.math.exp(sy_logstd) * tf.random_normal(shape=())),
             #                            name='get_log_probability')
 
@@ -390,7 +393,7 @@ class Agent(object):
         # define operation to compute the logprob of the actions that were
         # actually taken by the policy, This is used in the loss function.
         self.sy_logprob_n = self.get_log_prob(self.policy_parameters,
-                                                self.sy_sampled_ac)
+                                                self.sy_ac_na)
 
 
         #                           ----------PROBLEM 2----------
@@ -402,7 +405,8 @@ class Agent(object):
         # current loss, and reduce mean is used just to remove extra outer
         # dimension
         self.loss =  -1 * tf.matmul(tf.transpose(self.sy_logprob_n),
-                                                                self.sy_adv_n)[0][0]
+                                                self.sy_adv_n)[0][0]
+
         #self.loss = -1 * tf.reduce_mean(self.sy_logprob_n)
 
         # define the optimizer operation
@@ -492,9 +496,8 @@ class Agent(object):
 
             # get the action corresponding to the last observation
             # adding one extra dimension to the observation for batch size
-            ac, pp, logprob_n = self.sess.run([self.sy_sampled_ac,
-                                            self.policy_parameters,
-                                            self.sy_logprob_n],
+            ac, pp = self.sess.run([self.sy_sampled_ac,
+                                            self.policy_parameters],
                                             feed_dict={self.sy_ob_no: [obs[-1]]})
 
             #print('#debug mean value of gaussian: ', np.asarray(pp[0]))
@@ -805,13 +808,18 @@ class Agent(object):
         # and after an update, and then log them below.
 
         #logits, num, denum, logprob, _, loss = self.sess.run([self.logits_na, self.num, self.denum, self.sy_logprob_n, self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
-        logprob, _, loss = self.sess.run([self.sy_logprob_n,
+        logprob, _, loss, adv = self.sess.run([self.sy_logprob_n,
                                         self.update_op,
-                                         self.loss],
+                                         self.loss,
+                                         self.sy_adv_n],
                                           feed_dict={self.sy_ob_no:ob_no,
-                                          self.sy_adv_n:np.transpose([adv_n])})
+                                          self.sy_adv_n:np.transpose([adv_n]),
+                                          self.sy_ac_na:ac_na})
 
-
+        print('#debug logprob: ', logprob)
+        print('#debug adv: ', adv)
+        print('#debug logprob.shape: ', logprob.shape)
+        print('#debug adv.shape: ', adv.shape)
         print("#debug loss: ", loss)
 
         variables_names = [v.name for v in tf.trainable_variables()]
