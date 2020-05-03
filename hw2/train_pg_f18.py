@@ -136,7 +136,8 @@ class Agent(object):
     def init_tf_sess(self):
         """Initialize the variables"""
         # set parallelism
-        tf_config = tf.ConfigProto(inter_op_parallelism_threads=1, intra_op_parallelism_threads=1)
+        tf_config = tf.ConfigProto(inter_op_parallelism_threads=1,
+                                    intra_op_parallelism_threads=1)
 
         # create tf session with chosen settings
         # now we can access session using self.sess
@@ -147,9 +148,8 @@ class Agent(object):
         tf.global_variables_initializer().run() #pylint: disable=E1101
 
         # save graph
-        saver = tf.train.Saver()
-        saver.save(self.sess, 'mymodel')
-        writer = tf.summary.FileWriter('./graphs/policy-gradient', tf.get_default_graph())
+        writer = tf.summary.FileWriter('./graphs/policy-gradient',
+                                        tf.get_default_graph())
 
 
     #                           ----------PROBLEM 2----------
@@ -171,7 +171,8 @@ class Agent(object):
                 is None
         """
         # placeholder for observations
-        sy_ob_no = tf.placeholder(shape=[None, self.ob_dim], name="ob", dtype=tf.float32)
+        sy_ob_no = tf.placeholder(shape=[None, self.ob_dim], name="ob",
+                                    dtype=tf.float32)
 
         # placeholder for actions
         if self.discrete:
@@ -180,7 +181,8 @@ class Agent(object):
         else:
             # this will contain action of ac_dim according
             # to env, sampled from a cont distribution
-            sy_ac_na = tf.placeholder(shape=[None, self.ac_dim], name="ac", dtype=tf.float32)
+            sy_ac_na = tf.placeholder(shape=[None, self.ac_dim], name="ac",
+                                        dtype=tf.float32)
 
         # placeholder for advantages, a single number for each state
         sy_adv_n = tf.placeholder(shape=[None, 1], name='adv', dtype=tf.float32)
@@ -222,7 +224,7 @@ class Agent(object):
         if self.discrete:
             # define operation to get action logits using nn of given specs
             sy_logits_na = build_mlp(sy_ob_no, self.ac_dim, 'discrete_logits',
-                                    self.n_layers, self.size) #(bs, no of actions)
+                                    self.n_layers, self.size) #(bs, num actions)
             return sy_logits_na
         else:
             # define operation to get mean of action space for each observation
@@ -274,7 +276,7 @@ class Agent(object):
             best_action_logit, best_action_index = tf.nn.top_k(sy_logits_na, k=1)
 
             # sampled action is the index of max logit
-            sy_sampled_ac = best_action_index
+            sy_sampled_ac = tf.cast(best_action_index, dtype=tf.int32)
         else:
             # unpack the policy parameters tuple to means and logstd
             sy_mean, sy_logstd = policy_parameters
@@ -287,10 +289,6 @@ class Agent(object):
             # across batches by adding after taking transpose
             sy_sampled_ac = sy_mean + tf.transpose(
                                                 tf.math.exp(sy_logstd) * noise)
-
-            #mvn = tf.contrib.distributions.MultivariateNormalDiag(loc=sy_mean,
-                                                            #    scale_diag=tf.math.exp(sy_logstd))
-            #sy_sampled_ac = mvn.sample()
 
         return sy_sampled_ac
 
@@ -322,49 +320,24 @@ class Agent(object):
         if self.discrete:
             # get logits of dims (bs, no of actions)
             sy_logits_na = policy_parameters
-            self.logits_na = sy_logits_na
 
-            # get the logit corresponding to the max value
-            best_action_value2, _ = tf.nn.top_k(sy_logits_na, k=1)
-            #self.best_action_value = best_action_value
-            index_to_nd2 = tf.one_hot(tf.transpose(_)[0], depth=self.ac_dim)
+            index_to_nd = tf.one_hot(tf.transpose(sy_ac_na)[0],
+                                    depth=self.ac_dim)
 
-            index_to_nd = tf.one_hot(tf.transpose(sy_ac_na)[0], depth=self.ac_dim)
-            self.index_to_nd = index_to_nd
-
-            best_action_value = tf.transpose([tf.gather_nd(sy_logits_na, tf.where(index_to_nd))])
-
-            self.clown = tf.equal(best_action_value, best_action_value2)
-            self.bav = best_action_value
-            self.bav2 = best_action_value2
-
-            # exponentiate to normalize numerator
-            num = tf.math.exp(best_action_value)
-            self.num = num
-
-            # sum of exponentiated logits forms denominator of probability
-            denum = tf.reduce_sum(tf.math.exp(sy_logits_na),
-                                    axis=1, keepdims=True)
-            self.denum = denum
-
-            # divide the above num by denum and take log to get logprob
-            # note: here log e is taken
-            self.sy_logprob_n_f = tf.math.log(num / denum) #(bs, )
-
-            #one_hot_labels = tf.one_hot(tf.transpose(sy_ac_na)[0], depth=2)
-            sy_logprob_n = -1 * tf.transpose([tf.nn.softmax_cross_entropy_with_logits(labels=index_to_nd, logits=sy_logits_na)])
-            sy_logprob_n = -1 * tf.nn.softmax_cross_entropy_with_logits(labels=index_to_nd, logits=sy_logits_na)
+            sy_logprob_n = -1 * tf.nn.softmax_cross_entropy_with_logits(
+                                                            labels=index_to_nd,
+                                                            logits=sy_logits_na)
 
         else:
             sy_mean, sy_logstd = policy_parameters
 
-            mvn = tf.contrib.distributions.MultivariateNormalDiag(loc=sy_mean,
-                                                                scale_diag=tf.math.exp(sy_logstd))
-            #sy_logprob_n = tf.transpose([mvn.log_prob(sy_ac_na, name='get_log_probability')])
+            mvn = tfp.distributions.MultivariateNormalDiag(loc=sy_mean,
+                                                        scale_diag=tf.math.exp(
+                                                        sy_logstd))
+
             sy_logprob_n = mvn.log_prob(sy_ac_na, name='get_log_probability')
 
         return sy_logprob_n
-        #return 0
 
     def build_computation_graph(self):
         """
@@ -414,13 +387,9 @@ class Agent(object):
 
         # sy_adv_n is flattened advantage over all timesteps, which contains
         # many trajectories sampled, so this is an unbiased estimator of loss
-        #pseudo_loss = tf.matmul(tf.transpose(self.sy_logprob_n),self.sy_adv_n)
-        self.pseudo_loss = -1 * tf.reduce_sum(tf.multiply(self.sy_logprob_n, tf.transpose(self.sy_adv_n)[0]))
-
-        # reduce mean to remove extra dims from loss, alternatively
-        # just getting index [0][0] will work
-        #self.pseudo_loss_scalar = -1 * tf.reduce_mean(pseudo_loss)
-        #self.pseudo_loss_scalar = -1 * pseudo_loss
+        self.pseudo_loss = -1 * tf.reduce_sum(tf.multiply(self.sy_logprob_n,
+                                                        tf.transpose(
+                                                        self.sy_adv_n)[0]))
 
         # define the optimizer operation
         self.update_op = tf.train.AdamOptimizer(
@@ -435,7 +404,6 @@ class Agent(object):
         # neural network baseline. These will be used to fit the neural network baseline.
 
         if self.nn_baseline:
-            raise NotImplementedError
             # tf.squeeze removes dimensions that are 1
             self.baseline_prediction = tf.squeeze(build_mlp(
                                     self.sy_ob_no,
@@ -444,9 +412,10 @@ class Agent(object):
                                     n_layers=self.n_layers,
                                     size=self.size))
             # YOUR_CODE_HERE
-            self.sy_target_n = None
-            baseline_loss = None
-            self.baseline_update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(baseline_loss)
+
+            self.sy_target_n = self.sy_adv_n
+            self.baseline_loss = tf.losses.mean_squared_error(self.sy_target_n, self.baseline_prediction)
+            self.baseline_update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(self.baseline_loss)
 
     def sample_trajectories(self, itr, env):
         """
@@ -466,7 +435,8 @@ class Agent(object):
         while True:
 
             # animate only when paths are not empty and at gaps of 10 iterations
-            animate_this_episode=(len(paths)==0 and (itr % 10 == 0) and self.animate)
+            animate_this_episode=(len(paths)==0 and (itr % 10 == 0)
+                                    and self.animate)
 
             # get a dict of observation, reward and actions then append to paths
             path = self.sample_trajectory(env, animate_this_episode)
@@ -509,7 +479,8 @@ class Agent(object):
             # adding one extra dimension to the observation for batch size
             ac = self.sess.run(self.sy_sampled_ac,
                                 feed_dict={self.sy_ob_no: [obs[-1]]})
-
+            #print('#debug ac: ', ac)
+            #exit()
             # we are getting action for one observation at a time,
             # from a function that supports getting a batch, remove
             # the extra batch size dimension from action
@@ -522,9 +493,17 @@ class Agent(object):
             if self.discrete:
                 # simulator for discrete is not accepting [index], instead
                 # needs index only hence, feed in the index only
-                ob, rew, done, _ = env.step(np.asarray(acs[-1][0]))
+                #print('ow')
+                #print('#debug acs: ', acs[-1][0])
+                #print(acs[-1][0] == 1)
+                num = acs[-1][0]
+                #print('ow2')
+                ob, rew, done, _ = env.step(num)
+                #print('success!')
+                #ob, rew, done, _ = env.step()
             else:
                 ob, rew, done, _ = env.step(np.asarray(acs[-1]))
+
 
             # append reward for current action
             rewards.append(rew)
@@ -536,7 +515,7 @@ class Agent(object):
                 print("#debug steps: ", steps)
             if done or steps == self.max_path_length:
                 break
-
+        #exit()
         # format of path dict:
         # format obs: [[obs1], ..] for both
         # format reward: [rew1, ..] for both
@@ -689,7 +668,10 @@ class Agent(object):
             # (mean and std) of the current batch of Q-values. (Goes with Hint
             # #bl2 in Agent.update_parameters.
             raise NotImplementedError
-            b_n = None # YOUR CODE HERE
+            b_n = self.sess.run(self.baseline_prediction, feed_dict={self.sy_ob_no:ob_no}) # YOUR CODE HERE
+            b_n -= np.mean(q_n)
+            if np.std(q_n-np.mean(q_n)) != 0:
+                b_n = b_n / np.std(q_n-np.mean(q_n))
             adv_n = q_n - b_n
         else:
             adv_n = q_n.copy()
@@ -763,8 +745,12 @@ class Agent(object):
             # Agent.compute_advantage.)
 
             # YOUR_CODE_HERE
-            raise NotImplementedError
-            target_n = None
+
+            target_n, baseline_loss, _ = self.sess.run([self.sy_target_n,
+                                                        self.baseline_loss,
+                                                        self.baseline_update_op],
+                                                        feed_dict={self.sy_ob_no:ob_no})
+            print('#debug baseline_loss: ', baseline_loss)
 
 
         #                           ----------PROBLEM 3----------
@@ -777,49 +763,23 @@ class Agent(object):
         # For debug purposes, you may wish to save the value of the loss function before
         # and after an update, and then log them below.
 
-        #logits, num, denum, logprob, _, loss = self.sess.run([self.logits_na, self.num, self.denum, self.sy_logprob_n, self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
-
         # run the optimizer and get the loss
-        '''_,loss,clown, bav, bav2, itn, logits = self.sess.run([self.update_op,
-                                self.pseudo_loss_scalar,
-                                self.clown, self.bav, self.bav2, self.index_to_nd, self.logits_na],
-                                feed_dict={self.sy_ob_no:ob_no,
-                                self.sy_adv_n:np.transpose([adv_n]),
-                                self.sy_ac_na:ac_na})'''
-
-        '''_, loss, clown, bav, bav2, itn, logits, l1, l2 = self.sess.run([self.update_op,
-                                self.pseudo_loss,
-                                self.clown, self.bav, self.bav2, self.index_to_nd, self.logits_na,
-                                self.sy_logprob_n, self.sy_logprob_n_f],
-                                feed_dict={self.sy_ob_no:ob_no,
-                                self.sy_adv_n:np.transpose([adv_n]),
-                                self.sy_ac_na:ac_na})'''
-
         _, loss = self.sess.run([self.update_op,
                                 self.pseudo_loss],
                                 feed_dict={self.sy_ob_no:ob_no,
                                 self.sy_adv_n:np.transpose([adv_n]),
                                 self.sy_ac_na:ac_na})
 
-        #print('#debug logits_na: ', logits)
-        #print('#debug ac: ', ac_na)
         print("#debug loss: ", loss)
-        #print('#debug clown: ', clown)
-        #print('#debug old: ', bav2)
-        #print('#debug new: ', bav)
-        #print('itn: ', itn)
-        #print('l1: ', l1)
-        #print('l2: ', l2)
 
-        '''
-        Uncomment to find values of all trainable variables
+
+        #Uncomment to find values of all trainable variables
         variables_names = [v.name for v in tf.trainable_variables()]
         values = self.sess.run(variables_names)
         for k, v in zip(variables_names, values):
             print("Variable: ", k)
             print("Shape: ", v.shape)
             print(v)
-        '''
 
 
 # Function that actually runs policy gradient
@@ -879,14 +839,14 @@ def train_PG(
 
     # check if env's action space is discrete (instanceof gym.spaces.discrete)
     discrete = isinstance(env.action_space, gym.spaces.Discrete)
-    #print("#debug discrete: ", discrete)
+    print("#debug discrete: ", discrete)
 
     # Observation and action sizes
     ob_dim = env.observation_space.shape[0]
-    #print("#debug ob_dim: ", ob_dim)
+    print("#debug ob_dim: ", ob_dim)
     ac_dim = env.action_space.n if discrete else env.action_space.shape[0]
-    #print("#debug ac_dim: ", ac_dim)
-    #print("debug action space: ", env.action_space)
+    print("#debug ac_dim: ", ac_dim)
+    print("debug action space: ", env.action_space)
 
     # Initialize Agent
     # add the arguments to separate dictionaries
@@ -1035,12 +995,13 @@ def main():
     # get path length from cli if specified, else set to none
     max_path_length = args.ep_len if args.ep_len > 0 else None
 
+
     # array for processes
     processes = []
 
     # run experiment with different seeds
     # in parallel
-    # for e in range(args.n_experiments):
+    #for e in range(args.n_experiments):
 
     # set to one to first debug
     for e in range(1):
