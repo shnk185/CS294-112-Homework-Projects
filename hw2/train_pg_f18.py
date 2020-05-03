@@ -325,8 +325,18 @@ class Agent(object):
             self.logits_na = sy_logits_na
 
             # get the logit corresponding to the max value
-            best_action_value, _ = tf.nn.top_k(sy_logits_na, k=1)
-            self.best_action_value = best_action_value
+            best_action_value2, _ = tf.nn.top_k(sy_logits_na, k=1)
+            #self.best_action_value = best_action_value
+            index_to_nd2 = tf.one_hot(tf.transpose(_)[0], depth=self.ac_dim)
+
+            index_to_nd = tf.one_hot(tf.transpose(sy_ac_na)[0], depth=self.ac_dim)
+            self.index_to_nd = index_to_nd
+
+            best_action_value = tf.transpose([tf.gather_nd(sy_logits_na, tf.where(index_to_nd))])
+
+            self.clown = tf.equal(best_action_value, best_action_value2)
+            self.bav = best_action_value
+            self.bav2 = best_action_value2
 
             # exponentiate to normalize numerator
             num = tf.math.exp(best_action_value)
@@ -339,16 +349,22 @@ class Agent(object):
 
             # divide the above num by denum and take log to get logprob
             # note: here log e is taken
-            sy_logprob_n = tf.math.log(num / denum) #(bs, )
+            self.sy_logprob_n_f = tf.math.log(num / denum) #(bs, )
+
+            #one_hot_labels = tf.one_hot(tf.transpose(sy_ac_na)[0], depth=2)
+            sy_logprob_n = -1 * tf.transpose([tf.nn.softmax_cross_entropy_with_logits(labels=index_to_nd, logits=sy_logits_na)])
+            sy_logprob_n = -1 * tf.nn.softmax_cross_entropy_with_logits(labels=index_to_nd, logits=sy_logits_na)
 
         else:
             sy_mean, sy_logstd = policy_parameters
 
             mvn = tf.contrib.distributions.MultivariateNormalDiag(loc=sy_mean,
                                                                 scale_diag=tf.math.exp(sy_logstd))
-            sy_logprob_n = tf.transpose([mvn.log_prob(sy_ac_na, name='get_log_probability')])
+            #sy_logprob_n = tf.transpose([mvn.log_prob(sy_ac_na, name='get_log_probability')])
+            sy_logprob_n = mvn.log_prob(sy_ac_na, name='get_log_probability')
 
         return sy_logprob_n
+        #return 0
 
     def build_computation_graph(self):
         """
@@ -398,16 +414,18 @@ class Agent(object):
 
         # sy_adv_n is flattened advantage over all timesteps, which contains
         # many trajectories sampled, so this is an unbiased estimator of loss
-        pseudo_loss = tf.matmul(tf.transpose(self.sy_logprob_n),self.sy_adv_n)
+        #pseudo_loss = tf.matmul(tf.transpose(self.sy_logprob_n),self.sy_adv_n)
+        self.pseudo_loss = -1 * tf.reduce_sum(tf.multiply(self.sy_logprob_n, tf.transpose(self.sy_adv_n)[0]))
 
         # reduce mean to remove extra dims from loss, alternatively
         # just getting index [0][0] will work
-        self.pseudo_loss_scalar = -1 * tf.reduce_mean(pseudo_loss)
+        #self.pseudo_loss_scalar = -1 * tf.reduce_mean(pseudo_loss)
+        #self.pseudo_loss_scalar = -1 * pseudo_loss
 
         # define the optimizer operation
         self.update_op = tf.train.AdamOptimizer(
                                                 self.learning_rate
-                                                ).minimize(self.pseudo_loss_scalar)
+                                                ).minimize(self.pseudo_loss)
 
 
         #                           ----------PROBLEM 6----------
@@ -497,17 +515,16 @@ class Agent(object):
             # the extra batch size dimension from action
             ac = ac[0]
 
-            # append action suggested by policy
-            if self.discrete:
-                # simulator for discrete is not accepting [index], instead
-                # needs index only hence, only keep index if discrete
-                acs.append(ac[0])
-            else:
-                # copy action as it is
-                acs.append(ac)
+            # append action to action list
+            acs.append(ac)
 
             # run action in simulator and get next state, reward, done status
-            ob, rew, done, _ = env.step(np.asarray(acs[-1]))
+            if self.discrete:
+                # simulator for discrete is not accepting [index], instead
+                # needs index only hence, feed in the index only
+                ob, rew, done, _ = env.step(np.asarray(acs[-1][0]))
+            else:
+                ob, rew, done, _ = env.step(np.asarray(acs[-1]))
 
             # append reward for current action
             rewards.append(rew)
@@ -523,7 +540,7 @@ class Agent(object):
         # format of path dict:
         # format obs: [[obs1], ..] for both
         # format reward: [rew1, ..] for both
-        # format action: [ind1, ..] (discrete), [[ac1], ..] (cont.)
+        # format action: [[ind1], ..] (discrete), [[ac1], ..] (cont.)
 
         path = {"observation" : np.array(obs, dtype=np.float32),
                 "reward" : np.array(rewards, dtype=np.float32),
@@ -709,7 +726,9 @@ class Agent(object):
             # On the next line, implement a trick which is known empirically to reduce variance
             # in policy gradient methods: normalize adv_n to have mean zero and std=1.
             adv_n = adv_n - np.mean(adv_n)
-            adv_n = adv_n / np.std(adv_n)
+            print(np.std(adv_n))
+            if np.std(adv_n) != 0:
+                adv_n = adv_n / np.std(adv_n)
         return q_n, adv_n
 
     def update_parameters(self, ob_no, ac_na, q_n, adv_n):
@@ -759,13 +778,38 @@ class Agent(object):
         # and after an update, and then log them below.
 
         #logits, num, denum, logprob, _, loss = self.sess.run([self.logits_na, self.num, self.denum, self.sy_logprob_n, self.update_op, self.loss], feed_dict={self.sy_ob_no:ob_no,self.sy_adv_n:np.transpose([adv_n])})
+
+        # run the optimizer and get the loss
+        '''_,loss,clown, bav, bav2, itn, logits = self.sess.run([self.update_op,
+                                self.pseudo_loss_scalar,
+                                self.clown, self.bav, self.bav2, self.index_to_nd, self.logits_na],
+                                feed_dict={self.sy_ob_no:ob_no,
+                                self.sy_adv_n:np.transpose([adv_n]),
+                                self.sy_ac_na:ac_na})'''
+
+        '''_, loss, clown, bav, bav2, itn, logits, l1, l2 = self.sess.run([self.update_op,
+                                self.pseudo_loss,
+                                self.clown, self.bav, self.bav2, self.index_to_nd, self.logits_na,
+                                self.sy_logprob_n, self.sy_logprob_n_f],
+                                feed_dict={self.sy_ob_no:ob_no,
+                                self.sy_adv_n:np.transpose([adv_n]),
+                                self.sy_ac_na:ac_na})'''
+
         _, loss = self.sess.run([self.update_op,
-                                self.pseudo_loss_scalar],
+                                self.pseudo_loss],
                                 feed_dict={self.sy_ob_no:ob_no,
                                 self.sy_adv_n:np.transpose([adv_n]),
                                 self.sy_ac_na:ac_na})
 
+        #print('#debug logits_na: ', logits)
+        #print('#debug ac: ', ac_na)
         print("#debug loss: ", loss)
+        #print('#debug clown: ', clown)
+        #print('#debug old: ', bav2)
+        #print('#debug new: ', bav)
+        #print('itn: ', itn)
+        #print('l1: ', l1)
+        #print('l2: ', l2)
 
         '''
         Uncomment to find values of all trainable variables
@@ -901,7 +945,7 @@ def train_PG(
 
         # ob_no has form [total timesteps, ob_dim], each row containing a observation
         ob_no = np.concatenate([path["observation"] for path in paths])
-        # ac_na has form [total_timesteps] for discrete,
+        # ac_na has form [total_timesteps, 1] for discrete,
         # [total_timesteps, ac_dim] for cont
         ac_na = np.concatenate([path["action"] for path in paths])
         # re_n has each element an array of rewards for a trajectory
