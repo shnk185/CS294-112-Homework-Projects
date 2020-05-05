@@ -41,10 +41,11 @@ def build_mlp(input_placeholder, output_size, scope, n_layers, size,
                                             activation, name='dense0'))
 
         # add n_layers hidden layers to it
-        for i in range(1,n_layers+1):
+        for layer_num in range(1,n_layers+1):
             # create new layer taking previous layer's output as input
-            layer_array.append(tf.layers.dense(layer_array[i-1], size,
-                                                activation, name='dense'+str(i)))
+            layer_array.append(tf.layers.dense(layer_array[layer_num-1], size,
+                                                activation,
+                                                name='dense'+str(layer_num)))
 
         # add the output layer having no activation
         output = tf.layers.dense(layer_array[-1], output_size,
@@ -137,6 +138,9 @@ class Agent(object):
         self.nn_baseline = estimate_return_args['nn_baseline']
         self.normalize_advantages = estimate_return_args['normalize_advantages']
 
+        # gstep for tensorboard summaries
+        self.gstep = 0
+
 
     def init_tf_sess(self):
         """Initialize the variables"""
@@ -152,8 +156,8 @@ class Agent(object):
         # initialize global variables
         tf.global_variables_initializer().run() #pylint: disable=E1101
 
-        # save graph structure
-        writer = tf.summary.FileWriter('./graphs/policy-gradient',
+        # create a event writer and add the graph to it
+        self.writer = tf.summary.FileWriter('./graphs/policy-gradient',
                                         tf.get_default_graph())
 
 
@@ -180,16 +184,16 @@ class Agent(object):
 
         # placeholder for actions
         if self.discrete:
-            # this will just contain index of action for each query state
-            sy_ac_na = tf.placeholder(shape=[None, 1], name="ac", dtype=tf.int32)
+            # 1-d vector contains index of action for each query state
+            sy_ac_na = tf.placeholder(shape=[None, ], name="ac", dtype=tf.int32)
         else:
-            # this will contain action of ac_dim according
+            # this will contain action of dims ac_dim according
             # to env, sampled from a cont distribution
             sy_ac_na = tf.placeholder(shape=[None, self.ac_dim], name="ac",
                                         dtype=tf.float32)
 
-        # placeholder for advantages, a single number for each state
-        sy_adv_n = tf.placeholder(shape=[None, 1], name='adv', dtype=tf.float32)
+        # placeholder for advantages, 1-d vector with a value for each state
+        sy_adv_n = tf.placeholder(shape=[None, ], name='adv', dtype=tf.float32)
 
         return sy_ob_no, sy_ac_na, sy_adv_n
 
@@ -278,19 +282,28 @@ class Agent(object):
             best_action_logit, best_action_index = tf.nn.top_k(sy_logits_na, k=1)
 
             # sampled action is the index of max logit
-            sy_sampled_ac = tf.cast(best_action_index, dtype=tf.int32)
+            # note: cast to int64 because provided lunar lander accepts this only
+            # potential BUG!! check if type cast needed for lunar lander
+            sy_sampled_ac = tf.cast(tf.transpose(best_action_index)[0], dtype=tf.int32) #(bs,)
+
         else:
             # unpack the policy parameters tuple to means and logstd
             sy_mean, sy_logstd = policy_parameters
 
             # random noise to sample from gaussian using reparameterization trick
             # note: same noise across dimension of actions
-            noise = tf.random_normal(shape=())
+            # potential BUG!!
+            noise = tf.random_normal()
+            # noise = tf.random_normal(shape=(self.ac_dim,))
 
             # multiply same noise to all dims of std, then broadcast
             # across batches by adding after taking transpose
+            # potential BUG!!
             sy_sampled_ac = sy_mean + tf.transpose(
                                                 tf.math.exp(sy_logstd) * noise)
+            #sy_sampled_ac = sy_mean + tf.transpose(tf.multiply(tf.math.exp(
+                                                                    #sy_logstd),
+                                                                    #noise)
 
         return sy_sampled_ac
 
@@ -323,15 +336,14 @@ class Agent(object):
             sy_logits_na = policy_parameters
 
             # convert max indices to their one hot encoding, feed sy_ac_na
-            # after converting it to 1d (bs,) from column vector (bs, 1)
-            index_to_nd = tf.one_hot(tf.transpose(sy_ac_na)[0],
-                                    depth=self.ac_dim)
+            index_to_nd = tf.one_hot(sy_ac_na, depth=self.ac_dim)
 
             # get the log probability of the selected actions, multiply
             # by -ve to get it as positive (same as cont.)
             sy_logprob_n = -1 * tf.nn.softmax_cross_entropy_with_logits(
                                                             labels=index_to_nd,
                                                             logits=sy_logits_na)
+            self.sy_logprob_n = sy_logprob_n
 
         else:
             # unpack the policy parameters tuple to means and logstd
@@ -345,8 +357,27 @@ class Agent(object):
 
             # get log prob of selected actions from probability distribution
             sy_logprob_n = mvn.log_prob(sy_ac_na, name='get_log_probability')
+            # Potential BUG!! checkdims!! I remember it being a row vector
+            # but not sure
 
         return sy_logprob_n
+
+    def summary(self):
+        """
+        Defines summary operations for tensorboard
+        Summaries for pseudo loss per update
+        state dependent baseline loss per update
+        and average reward per update
+
+        note: does not work when using multiple seeds
+        """
+        with tf.name_scope('summaries'):
+            self.pseudo_loss_summary = tf.summary.scalar('pseudo_loss',
+                                                        self.pseudo_loss)
+            # add operation for baseline loss summary if using baselines
+            if self.nn_baseline:
+                self.baseline_loss_summary = tf.summary.scalar('baseline_ loss',
+                                                            self.baseline_loss)
 
 
     def build_computation_graph(self):
@@ -374,7 +405,7 @@ class Agent(object):
         # action ph is used to fool network into thinking actions are not from nn
         # advantage ph is used to feed in the adv computed by compute_advantage()
         self.sy_ob_no, self.sy_ac_na, self.sy_adv_n = self.define_placeholders()
-        # sy_adv_na dims: (bs, 1)
+        # sy_adv_na dims: (bs, 1) #TO CHANGE BUG!!
 
         # policy takes in observations and produces
         # a distribution over action space
@@ -388,12 +419,12 @@ class Agent(object):
         # actually taken by the policy, This is used in the loss function.
         self.sy_logprob_n = self.get_log_prob(self.policy_parameters,
                                                 self.sy_ac_na) #(bs, 1)
+                                                # Potential bug, must be (bs, ) only
 
         # sy_adv_n is flattened advantage over all timesteps, which contains
         # many trajectories sampled, so this is an unbiased estimator of loss
-        self.pseudo_loss = -1 * tf.reduce_sum(tf.multiply(self.sy_logprob_n,
-                                                        tf.transpose(
-                                                        self.sy_adv_n)[0]))
+        self.pseudo_loss = -1 * tf.reduce_sum(self.sy_logprob_n * self.sy_adv_n)
+        # Potential bug!! adv_n is completely flat now!!
 
         # define the optimizer operation
         self.update_op = tf.train.AdamOptimizer(
@@ -416,7 +447,9 @@ class Agent(object):
                                     n_layers=self.n_layers,
                                     size=self.size))
 
-            # the values that nn should learn from
+            # reshape the values that nn should learn from (bs, 1) to (bs, )
+            # potential bug!! no need to reshape values now
+            # potential bug !! see note about normalization
             self.sy_target_n = self.sy_adv_n
 
             # mean squared difference between network's predictions and
@@ -432,6 +465,9 @@ class Agent(object):
                                                             ).minimize(
                                                             self.baseline_loss
                                                             )
+        # build summary operations
+        self.summary()
+
 
 
     def sample_trajectories(self, itr, env):
@@ -459,10 +495,20 @@ class Agent(object):
             path = self.sample_trajectory(env, animate_this_episode)
             paths.append(path)
 
+            #print(paths)
+
+
+            # print pathlength
+            eplength = pathlength(path)
+            #print('#debug eplength: ', eplength)
+
             # stop gathering data if total timesteps collected exceed batch size
-            timesteps_this_batch += pathlength(path)
+            timesteps_this_batch += eplength
             if timesteps_this_batch > self.min_timesteps_per_batch:
                 break
+
+        #print('#debug paths: ', paths)
+        #print('#debug timesteps_this_batch: ', timesteps_this_batch)
 
         # return paths and total timesteps for complete sampling
         return paths, timesteps_this_batch
@@ -499,22 +545,25 @@ class Agent(object):
                                 feed_dict={self.sy_ob_no: [obs[-1]]})
 
             #print('#debug ac: ', ac)
-            #exit()
+            #
 
             # while sampling we are getting action for one observation
             # at a time, from a function that supports getting a batch,
             # remove the extra batch size dimension from action
-            ac = ac[0]
+            # NO BATCH DIM IN DISCRETE
+            #ac = ac[0]
 
             # append action to action list
-            acs.append(ac)
+            if self.discrete:
+                acs.append(ac[0])
+            else:
+                acs.append(ac)
 
             # run action in simulator and get next state, reward, done status
             if self.discrete:
                 # simulator for discrete is not accepting [index], instead
                 # needs index only hence, feed in the index only
-                num = acs[-1][0]
-                ob, rew, done, _ = env.step(num)
+                ob, rew, done, _ = env.step(acs[-1])
             else:
                 ob, rew, done, _ = env.step(np.asarray(acs[-1]))
 
@@ -524,15 +573,15 @@ class Agent(object):
             # increment steps to print sampling progress at regular intervals
             # and exit if done or steps exceed path length
             steps += 1
-            if steps % 15 == 0:
-                print("#debug steps: ", steps)
+            #if steps % 15 == 0:
+            #    print("#debug steps: ", steps)
             if done or steps == self.max_path_length:
                 break
 
         # format of path dict:
         # format obs: [[obs1], ..] for both
         # format reward: [rew1, ..] for both
-        # format action: [[ind1], ..] (discrete), [[ac1], ..] (cont.)
+        # format action: [ind1, ..] (discrete), [[ac1], ..] (cont.)
         path = {"observation" : np.array(obs, dtype=np.float32),
                 "reward" : np.array(rewards, dtype=np.float32),
                 "action" : np.array(acs, dtype=np.float32)}
@@ -605,6 +654,7 @@ class Agent(object):
             Store the Q-values for all timesteps and all trajectories in a variable 'q_n',
             like the 'ob_no' and 'ac_na' above.
         """
+        print('#debug re_n: ', re_n)
         # if using rewards from future only
         if self.reward_to_go:
             # create a zeros array like re_n, which will hold q_values
@@ -627,6 +677,9 @@ class Agent(object):
 
                     # save value calculated for current timestep
                     q_n[trajectory][timestep] = cur_value
+            #print('#debug q_n: ', q_n)
+            #print('lq: ', len(q_n[0]))
+
 
         # if using total reward
         else:
@@ -684,24 +737,27 @@ class Agent(object):
             b_n = self.sess.run(self.baseline_prediction, feed_dict={
                                                             self.sy_ob_no:ob_no})
 
+            # print('#debug adv before: ', q_n)
             # normalize the values for the states with the same parameters
             # with which the advantage was normalized
             if self.normalize_advantages:
                 # subtract the same mean from the baseline preds
-                mean_adv_n = np.mean(q_n)
-                b_n -= mean_adv_n
+                mean_q_n = np.mean(q_n)
+                b_n -= mean_q_n
 
                 # find the std of zero centered advantages and divide
                 # the baseline values only if it is nonzero
-                std_adv_n = np.std(q_n - mean_adv_n)
-                if std_adv_n != 0:
-                    b_n = b_n / std_adv_n
+                std_q_n = np.std(q_n - mean_q_n)
+                if std_q_n != 0:
+                    b_n = b_n / std_q_n
 
             # subtract baseline from the advantages
             adv_n = q_n - b_n
+            # print('#debug adv after baseline: ', adv_n)
         else:
             # use copy, assignment does not create a new object on its own
             adv_n = q_n.copy()
+
         return adv_n
 
     def estimate_return(self, ob_no, re_n):
@@ -736,12 +792,12 @@ class Agent(object):
 
             # zero center the mean values by subtracting the mean
             adv_n = adv_n - np.mean(adv_n)
-
+            adv_n = adv_n / np.std(adv_n)
             # find the standard deviation of the resulting advantage values,
             # and divide if it is not zero
-            std_adv_n = np.std(adv_n)
-            if std_adv_n != 0:
-                adv_n = adv_n / std_adv_n
+        #    std_adv_n = np.std(adv_n)
+        #    if std_adv_n != 0:
+        #        adv_n = adv_n / std_adv_n
 
         return q_n, adv_n
 
@@ -780,15 +836,23 @@ class Agent(object):
 
             # get calculated advantages, baseline loss and run
             # optimizer on baseline nn
-            target_n, baseline_loss, _ = self.sess.run([self.sy_target_n,
-                                                        self.baseline_update_op],
+            target_n, baseline_preds, _, baseline_loss, baseline_loss_summary = self.sess.run(
+                                                        [self.sy_target_n,
+                                                        self.baseline_prediction,
+                                                        self.baseline_update_op,
                                                         self.baseline_loss,
+                                                        self.baseline_loss_summary],
                                                         feed_dict={
                                                         self.sy_ob_no:ob_no,
                                                         self.sy_adv_n:np.transpose(
                                                         [adv_n])})
 
-            print('#debug baseline_loss: ', baseline_loss)
+            #print('#debug target_n: ', target_n)
+            #print('#debug baseline_prediction: ', baseline_prediction)
+            #print('#debug baseline_loss: ', baseline_loss)
+
+            # add the summary for baseline loss
+            self.writer.add_summary(baseline_loss_summary, global_step=self.gstep)
 
 
         #                           ----------PROBLEM 3----------
@@ -802,13 +866,20 @@ class Agent(object):
         # and after an update, and then log them below.
 
         # run the optimizer for the policy gradient and get the loss
-        _, loss = self.sess.run([self.update_op,
-                                self.pseudo_loss],
-                                feed_dict={self.sy_ob_no:ob_no,
-                                self.sy_adv_n:np.transpose([adv_n]),
-                                self.sy_ac_na:ac_na})
+        _, pseudo_loss, pseudo_loss_summary, logp = self.sess.run([self.update_op,
+                                                            self.pseudo_loss,
+                                                            self.pseudo_loss_summary,
+                                                            self.sy_logprob_n],
+                                                            feed_dict={
+                                                            self.sy_ob_no:ob_no,
+                                                            self.sy_adv_n:adv_n,
+                                                            self.sy_ac_na:ac_na})
 
-        print("#debug loss: ", loss)
+        print("#debug pseudo_loss: ", pseudo_loss)
+        print('#debug logprob_n: ', logp)
+
+        # add the summary for pseudo loss
+        self.writer.add_summary(pseudo_loss_summary, global_step=self.gstep)
 
 
         # Uncomment to find values of all trainable variables
@@ -920,9 +991,6 @@ def train_PG(
     # tensorflow: config, session, variable initialization
     agent.init_tf_sess()
 
-
-
-
     # Training Loop
     total_timesteps = 0
     for itr in range(n_iter):
@@ -930,9 +998,14 @@ def train_PG(
         # print epoch number
         print("********** Iteration %i ************"%itr)
 
+        # set gstep to current itr
+        agent.gstep = itr
+
         # get list of dicts containing data for each trajectory and total number
         # of timesteps for which data is collected for this epoch
         paths, timesteps_this_batch = agent.sample_trajectories(itr, env)
+        #print(paths)
+
 
         # give update when sampling ends and add batch timesteps to total
         print("Exited sampling!")
@@ -943,11 +1016,13 @@ def train_PG(
 
         # ob_no has form [total timesteps, ob_dim], each row containing a observation
         ob_no = np.concatenate([path["observation"] for path in paths])
-        # ac_na has form [total_timesteps, 1] for discrete,
+        # ac_na has form [total_timesteps,] for discrete,
         # [total_timesteps, ac_dim] for cont
         ac_na = np.concatenate([path["action"] for path in paths])
         # re_n has each element an array of rewards for a trajectory
         re_n = [path["reward"] for path in paths]
+        print('#debug re_n: ', re_n)
+
 
         # debug info
         #print("#debug re_n: ", np.asarray(re_n))
@@ -956,16 +1031,23 @@ def train_PG(
         #print('#debug ob_no.shape: ', ob_no.shape)
         #print('#debug ac_na: ', ac_na)
         #print('#debug ac_na.shape: ', ac_na.shape)
+        #
 
 
         q_n, adv_n = agent.estimate_return(ob_no, re_n)
         #print('#debug  q_n: ', q_n)
         #print('#debug adv_n: ', adv_n)
 
+        #for discrete adv_n is flat 1-d now
+        #print(np.std(adv_n))
+        #print(np.mean(adv_n))
+        #
+
         agent.update_parameters(ob_no, ac_na, q_n, adv_n)
 
         # Log diagnostics
         returns = [path["reward"].sum() for path in paths]
+        print(returns)
         ep_lengths = [pathlength(path) for path in paths]
         logz.log_tabular("Time", time.time() - start)
         logz.log_tabular("Iteration", itr)
@@ -979,6 +1061,14 @@ def train_PG(
         logz.log_tabular("TimestepsSoFar", total_timesteps)
         logz.dump_tabular()
         logz.pickle_tf_vars()
+
+        average_reward = np.mean(returns)
+        # add the summary for average return
+        summary = tf.Summary(value=[tf.Summary.Value(tag='average_reward',
+                                                    simple_value=average_reward)])
+
+        agent.writer.add_summary(summary, global_step=agent.gstep)
+        agent.writer.flush()
 
     print('#debug time taken: ', time.time() - start)
 
