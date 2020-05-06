@@ -343,7 +343,7 @@ class Agent(object):
             sy_logprob_n = -1 * tf.nn.softmax_cross_entropy_with_logits(
                                                             labels=index_to_nd,
                                                             logits=sy_logits_na)
-            self.sy_logprob_n = sy_logprob_n
+            sy_logprob_n = tf.cast(sy_logprob_n, dtype=tf.float32)
 
         else:
             # unpack the policy parameters tuple to means and logstd
@@ -450,7 +450,7 @@ class Agent(object):
             # reshape the values that nn should learn from (bs, 1) to (bs, )
             # potential bug!! no need to reshape values now
             # potential bug !! see note about normalization
-            self.sy_target_n = self.sy_adv_n
+            self.sy_target_n = tf.placeholder(shape=[None, ], name='target', dtype=tf.float32)
 
             # mean squared difference between network's predictions and
             # the provided calculated advantage
@@ -500,7 +500,7 @@ class Agent(object):
 
             # print pathlength
             eplength = pathlength(path)
-            #print('#debug eplength: ', eplength)
+            print('#debug eplength: ', eplength)
 
             # stop gathering data if total timesteps collected exceed batch size
             timesteps_this_batch += eplength
@@ -654,7 +654,6 @@ class Agent(object):
             Store the Q-values for all timesteps and all trajectories in a variable 'q_n',
             like the 'ob_no' and 'ac_na' above.
         """
-        print('#debug re_n: ', re_n)
         # if using rewards from future only
         if self.reward_to_go:
             # create a zeros array like re_n, which will hold q_values
@@ -735,24 +734,41 @@ class Agent(object):
 
             # get the values for the states from baseline prediction nn
             b_n = self.sess.run(self.baseline_prediction, feed_dict={
-                                                            self.sy_ob_no:ob_no})
+                                                            self.sy_ob_no:ob_no}) # b_n is targeting raw q values
+
+            # scale b_n values to have same stats as adv_n before subtracting
+
+            # WARNING gives only the adv_n mean when std_adv_n is zero!!
+            std_b_n = np.std(b_n)
+
+            if std_b_n != 0:
+                # zero center b_n and then change it's std to match q_n
+                b_n = (b_n - np.mean(b_n)) * (np.std(q_n)/std_b_n)
+            else:
+                b_n = (b_n - np.mean(b_n)) * np.std(q_n)
+
+            # change center of b_n to match adv_n
+            b_n = np.mean(q_n) + b_n
 
             # print('#debug adv before: ', q_n)
             # normalize the values for the states with the same parameters
             # with which the advantage was normalized
-            if self.normalize_advantages:
+            #if self.normalize_advantages:
                 # subtract the same mean from the baseline preds
-                mean_q_n = np.mean(q_n)
-                b_n -= mean_q_n
+            #    mean_q_n = np.mean(q_n)
+            #    b_n -= mean_q_n
 
                 # find the std of zero centered advantages and divide
                 # the baseline values only if it is nonzero
-                std_q_n = np.std(q_n - mean_q_n)
-                if std_q_n != 0:
-                    b_n = b_n / std_q_n
+            #    std_q_n = np.std(q_n - mean_q_n)
+            #    if std_q_n != 0:
+            #        b_n = b_n / std_q_n
+            if np.std(q_n) == 0:
+                print('#debug ERROR b_n is just the mean now')
 
             # subtract baseline from the advantages
             adv_n = q_n - b_n
+
             # print('#debug adv after baseline: ', adv_n)
         else:
             # use copy, assignment does not create a new object on its own
@@ -780,7 +796,7 @@ class Agent(object):
                     advantages whose length is the sum of the lengths of the paths
         """
         # get q values and advantages for each timestep
-        q_n = self.sum_of_rewards(re_n)
+        q_n = self.sum_of_rewards(re_n) # just raw reward calculated
         adv_n = self.compute_advantage(ob_no, q_n)
 
         #                           ----------PROBLEM 3----------
@@ -792,12 +808,12 @@ class Agent(object):
 
             # zero center the mean values by subtracting the mean
             adv_n = adv_n - np.mean(adv_n)
-            adv_n = adv_n / np.std(adv_n)
+            #adv_n = adv_n / np.std(adv_n)
             # find the standard deviation of the resulting advantage values,
             # and divide if it is not zero
-        #    std_adv_n = np.std(adv_n)
-        #    if std_adv_n != 0:
-        #        adv_n = adv_n / std_adv_n
+            std_adv_n = np.std(adv_n)
+            if std_adv_n != 0:
+                adv_n = adv_n / std_adv_n
 
         return q_n, adv_n
 
@@ -844,12 +860,11 @@ class Agent(object):
                                                         self.baseline_loss_summary],
                                                         feed_dict={
                                                         self.sy_ob_no:ob_no,
-                                                        self.sy_adv_n:np.transpose(
-                                                        [adv_n])})
+                                                        self.sy_target_n:q_n})
 
             #print('#debug target_n: ', target_n)
             #print('#debug baseline_prediction: ', baseline_prediction)
-            #print('#debug baseline_loss: ', baseline_loss)
+            print('#debug baseline_loss: ', baseline_loss)
 
             # add the summary for baseline loss
             self.writer.add_summary(baseline_loss_summary, global_step=self.gstep)
@@ -876,7 +891,7 @@ class Agent(object):
                                                             self.sy_ac_na:ac_na})
 
         print("#debug pseudo_loss: ", pseudo_loss)
-        print('#debug logprob_n: ', logp)
+        #print('#debug logprob_n: ', logp)
 
         # add the summary for pseudo loss
         self.writer.add_summary(pseudo_loss_summary, global_step=self.gstep)
@@ -1003,8 +1018,10 @@ def train_PG(
 
         # get list of dicts containing data for each trajectory and total number
         # of timesteps for which data is collected for this epoch
+        sampling_start_time = time.time()
         paths, timesteps_this_batch = agent.sample_trajectories(itr, env)
         #print(paths)
+        print('#debug sampling took: ', time.time()-sampling_start_time)
 
 
         # give update when sampling ends and add batch timesteps to total
@@ -1021,7 +1038,7 @@ def train_PG(
         ac_na = np.concatenate([path["action"] for path in paths])
         # re_n has each element an array of rewards for a trajectory
         re_n = [path["reward"] for path in paths]
-        print('#debug re_n: ', re_n)
+        #print('#debug re_n: ', re_n)
 
 
         # debug info
@@ -1032,11 +1049,13 @@ def train_PG(
         #print('#debug ac_na: ', ac_na)
         #print('#debug ac_na.shape: ', ac_na.shape)
         #
+        #exit()
 
 
         q_n, adv_n = agent.estimate_return(ob_no, re_n)
-        #print('#debug  q_n: ', q_n)
-        #print('#debug adv_n: ', adv_n)
+        print('#debug  q_n: ', q_n)
+        print('#debug adv_n: ', adv_n)
+        #exit()
 
         #for discrete adv_n is flat 1-d now
         #print(np.std(adv_n))
@@ -1047,7 +1066,6 @@ def train_PG(
 
         # Log diagnostics
         returns = [path["reward"].sum() for path in paths]
-        print(returns)
         ep_lengths = [pathlength(path) for path in paths]
         logz.log_tabular("Time", time.time() - start)
         logz.log_tabular("Iteration", itr)
@@ -1062,15 +1080,20 @@ def train_PG(
         logz.dump_tabular()
         logz.pickle_tf_vars()
 
+        print('#debug average returns: ', returns)
         average_reward = np.mean(returns)
+        mean_ep_length = np.mean(ep_lengths)
         # add the summary for average return
-        summary = tf.Summary(value=[tf.Summary.Value(tag='average_reward',
+        summary_reward = tf.Summary(value=[tf.Summary.Value(tag='average_reward',
                                                     simple_value=average_reward)])
+        summary_ep_length = tf.Summary(value=[tf.Summary.Value(tag='average_ep_length',
+                                                    simple_value=mean_ep_length)])
 
-        agent.writer.add_summary(summary, global_step=agent.gstep)
+        agent.writer.add_summary(summary_reward, global_step=agent.gstep)
+        agent.writer.add_summary(summary_ep_length, global_step=agent.gstep)
         agent.writer.flush()
 
-    print('#debug time taken: ', time.time() - start)
+    print('#debug total time taken: ', time.time() - start)
 
 # Main function
 def main():
