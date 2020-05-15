@@ -15,6 +15,8 @@ import random
 from math import ceil
 from multiprocessing import Process
 
+eps = np.finfo(np.float32).eps.item()
+
 # Utilities
 def match_distribution(arr, req_mean=0., req_std=1.):
     """
@@ -26,10 +28,10 @@ def match_distribution(arr, req_mean=0., req_std=1.):
     req_std: required spread
     """
     # zero center the array by subtracting mean and dividing by std
-    arr = (arr - np.mean(arr)) / (np.std(arr) + 1e-8)
+    arr = (arr - np.mean(arr)) / (np.std(arr) + eps)
 
     # shift the mean and std to the target values
-    arr = req_mean + (arr * (req_std + 1e-8))
+    arr = req_mean + (arr * (req_std + eps))
 
     return arr
 
@@ -69,7 +71,7 @@ def build_mlp(input_placeholder, output_size, scope, n_layers, size,
                                             activation, name='dense0'))
 
         # add n_layers hidden layers to it
-        for layer_num in range(1,n_layers):
+        for layer_num in range(1,n_layers+1):
             # create new layer taking previous layer's output as input
             layer_array.append(tf.layers.dense(layer_array[layer_num-1], size,
                                                 activation,
@@ -318,6 +320,7 @@ class Agent(object):
             # sample using reparameterization trick
             sy_sampled_ac = sy_mean + (tf.math.exp(sy_logstd) * noise)
 
+
         return sy_sampled_ac
 
 
@@ -474,10 +477,16 @@ class Agent(object):
                                                             )
 
             # optimizer to reduce the baseline loss
-            self.baseline_update_op = tf.train.AdamOptimizer(
-                                                            self.learning_rate
-                                                            ).minimize(
-                                                            self.baseline_loss)
+            #self.baseline_update_op = tf.train.AdamOptimizer(
+            #                                                self.learning_rate
+            #                                                ).minimize(
+            #                                                self.baseline_loss)
+
+            optimizer = tf.train.AdamOptimizer(self.learning_rate/10)
+            #optimizer = tf.train.AdamOptimizer(2e-3)
+
+            self.reset_opt = tf.variables_initializer(optimizer.variables())
+            self.baseline_update_op = optimizer.minimize(self.baseline_loss)
 
             # build operations for summary
             self.baseline_updates = tf.get_variable('baseline_updates', initializer=tf.constant(0))
@@ -558,14 +567,13 @@ class Agent(object):
             ac = self.sess.run(self.sy_sampled_ac,
                                 feed_dict={self.sy_ob_no: [obs[-1]]})
 
-
             #print('#debug ac: ', ac)
 
             # append action to action list
-            if self.discrete:
-                acs.append(ac[0])
-            else:
-                acs.append(ac)
+            #if self.discrete:
+            acs.append(ac[0])
+
+
 
             # run action in simulator and get next state, reward, done status
             ob, rew, done, _ = env.step(acs[-1])
@@ -807,26 +815,38 @@ class Agent(object):
             # targets to have mean zero and std=1. (Goes with Hint #bl1 in
             # Agent.compute_advantage.)
 
+            #_ = self.sess.run(self.reset_opt)
+            #baseline_vars = tf.get_collection(tf.GraphKeys.GLOBAL_VARIABLES, scope='nn_baseline')
+            # reset nn variables
+            #for var in baseline_vars:
+            #    self.sess.run(var.initializer)
+            #    print('resetting!')
 
-            '''
             ### SGD CODE ###
+            #saveqn = q_n[:]
+            #q_n = q_n[:500]
             # set the batch size and get total number of batches
+
             batch_size = 128
             no_of_batches = ceil(len(q_n) / batch_size)
             print('#debug no of batches: ', no_of_batches)
             print('#debug batch_size: ', batch_size)
 
+
             # reset the number of updates required to achieve convergence
             _upds, _eps = self.sess.run([self.baseline_updates_reset, self.epoch_baseline_reset])
 
+            normalized_q_n = match_distribution(q_n)
+
             data = []
             # zip together observations and q values as tuples to shuffle
-            for index in range(len(q_n)):
-                data.append((ob_no[index], q_n[index]))
+            for index in range(len(normalized_q_n)):
+                data.append((ob_no[index], normalized_q_n[index]))
 
             # count number of epochs
             epoch = 0
             baseline_time = time.time()
+
             # Keep descending till termination criteria reached
             while True:
                 # shuffle the dataset and generate separate arrays
@@ -842,15 +862,14 @@ class Agent(object):
                 # iterate over batch
                 for batch_no in range(no_of_batches):
                     # generate batch for both
-                    ob_no_batch = np.asarray(self.get_batch(ob_no_sgd, batch_no,
+                    ob_no_batch = np.asarray(get_batch(ob_no_sgd, batch_no,
                                                 batch_size), np.float32)
-                    q_n_batch = np.asarray(self.get_batch(q_n_sgd, batch_no,
+                    q_n_batch = np.asarray(get_batch(q_n_sgd, batch_no,
                                                 batch_size), np.float32)
 
                     # descend on the gradient for batch
-                    target_n, baseline_preds, _, baseline_loss = self.sess.run(
-                                                            [self.target_debug,
-                                                            self.baseline_prediction,
+                    baseline_preds, _, baseline_loss = self.sess.run(
+                                                            [self.baseline_prediction,
                                                             self.baseline_update_op,
                                                             self.baseline_loss],
                                                             feed_dict={
@@ -861,67 +880,54 @@ class Agent(object):
                     upd, upd_summary = self.sess.run([self.baseline_updates_add,
                                                     self.baseline_updates_summary])
 
-                    # print progress at regular intervals
-                    if batch_no % (no_of_batches // 2) == 0:
-                        #print('#debug target: ', target_n)
-                        #print('#debug baseline_preds: ', baseline_preds)
-                        #print('#debug baseline_loss: ', baseline_loss)
-                        pass
-
-                    # print raw data at end of epoch for debugging
-                    if batch_no == no_of_batches - 1:
-
-                        #print('#debug target: ', target_n)
-                        #print('#debug baseline_preds: ', baseline_preds)
-                        #print('#debug baseline_loss: ', baseline_loss)
-                        #print('#debug q_n_batch: ', q_n_batch)
-                        pass
-
                 # get baseline loss on complete dataset to check if termination criteria reached
-                baseline_loss_after, target_after, baseline_preds_after, baseline_loss_summary, epoch_baseline_add = self.sess.run(
-                                                [self.baseline_loss,
-                                                self.target_debug,
-                                                self.baseline_prediction,
-                                                self.baseline_loss_summary,
-                                                self.epoch_baseline_add],
-                                                feed_dict={
-                                                self.sy_ob_no:ob_no,
-                                                self.sy_target_n:q_n})
 
-
-                print('#debug epoch: ', epoch)
-                print('#debug target_after: ', target_after)
-                print('#debug baseline_preds_after: ', baseline_preds_after)
-                print('#debug baseline_loss_after: ', baseline_loss_after)
                 #print('#debug sanity baseline loss should be: ',
                 #                    np.mean((target_after-baseline_preds_after)**2))
                 epoch += 1
 
-                # stop training baseline
-                if baseline_loss_after < 0.01:
-                    print('Performance reached! exiting')
-                    break
 
-                if epoch > 200:
+                # stop training baseline
+                #if baseline_loss_after < 0.5:
+                #    print('Performance reached! exiting')
+                #    break
+
+                if epoch+1 > 150:
+                    baseline_loss_after, baseline_preds_after, baseline_loss_summary, epoch_baseline_add = self.sess.run(
+                                                    [self.baseline_loss,
+                                                    self.baseline_prediction,
+                                                    self.baseline_loss_summary,
+                                                    self.epoch_baseline_add],
+                                                    feed_dict={
+                                                    self.sy_ob_no:ob_no,
+                                                    self.sy_target_n:normalized_q_n})
+
+
+                    print('#debug epoch: ', epoch)
+                    print('#debug target_after: ', normalized_q_n)
+                    print('#debug baseline_preds_after: ', baseline_preds_after)
+                    print('#debug baseline_loss_after: ', baseline_loss_after)
                     print('Cannot fit! exiting!')
                     break
 
             epoch_baseline_summary = self.sess.run(self.epoch_baseline_summary)
             self.writer.add_summary(baseline_loss_summary, global_step=self.gstep)
             self.writer.add_summary(upd_summary, global_step=self.gstep)
-            self.writer.add_summary(epoch_baseline_summary, global_step=self.gstep)'''
+            self.writer.add_summary(epoch_baseline_summary, global_step=self.gstep)
+
 
             # normalize q_values
-            normalized_q_n = match_distribution(q_n)
+            '''normalized_q_n = match_distribution(q_n)
 
             # run optimizer for baseline
-            _, baseline_loss, baseline_loss_summary = self.sess.run(
+            for i in range(70):
+                _, baseline_loss, baseline_loss_summary = self.sess.run(
                                                         [self.baseline_update_op,
                                                         self.baseline_loss,
                                                         self.baseline_loss_summary],
                                                         feed_dict={self.sy_ob_no:ob_no,
                                                         self.sy_target_n:normalized_q_n})
-            self.writer.add_summary(baseline_loss_summary, global_step=self.gstep)
+            self.writer.add_summary(baseline_loss_summary, global_step=self.gstep)'''
 
 
         #                           ----------PROBLEM 3----------
@@ -934,7 +940,7 @@ class Agent(object):
         # For debug purposes, you may wish to save the value of the loss function before
         # and after an update, and then log them below.
 
-
+        #q_n = saveqn[:]
         # run the optimizer for the policy gradient and get the loss
         _, pseudo_loss, pseudo_loss_summary, logp = self.sess.run([self.update_op,
                                                             self.pseudo_loss,
@@ -945,28 +951,28 @@ class Agent(object):
                                                             self.sy_adv_n:adv_n,
                                                             self.sy_ac_na:ac_na})
 
-        pseudo_loss_after = self.sess.run(self.pseudo_loss,
+        '''pseudo_loss_after = self.sess.run(self.pseudo_loss,
                                                 feed_dict={
                                                 self.sy_ob_no:ob_no,
                                                 self.sy_adv_n:adv_n,
-                                                self.sy_ac_na:ac_na})
+                                                self.sy_ac_na:ac_na})'''
 
 
         print("#debug pseudo_loss: ", pseudo_loss)
-        print('#debug pseudo_loss_after: ', pseudo_loss_after)
-        print('#debug logprob_n: ', logp)
+        #print('#debug pseudo_loss_after: ', pseudo_loss_after)
+        #print('#debug logprob_n: ', logp)
 
         # add the summary for pseudo loss
         self.writer.add_summary(pseudo_loss_summary, global_step=self.gstep)
 
 
         # Uncomment to find values of all trainable variables
-        variables_names = [v.name for v in tf.trainable_variables()]
+        '''variables_names = [v.name for v in tf.trainable_variables()]
         values = self.sess.run(variables_names)
         for k, v in zip(variables_names, values):
             print("Variable: ", k)
             print("Shape: ", v.shape)
-            print(v)
+            print(v)'''
 
 
 # Function that actually runs policy gradient
@@ -1015,11 +1021,12 @@ def train_PG(
     # Make the gym environment
     env = gym.make(env_name)
 
-    # set random seeds for tf, numpy and mujoco
+    # set random seeds for tf, numpy, mujoco and python random module
     # output of ops will be same across sessions
     tf.set_random_seed(seed)
     np.random.seed(seed)
     env.seed(seed)
+    random.seed(seed)
 
     # Maximum length for episodes
     max_path_length = max_path_length or env.spec.max_episode_steps
@@ -1065,6 +1072,7 @@ def train_PG(
 
     # build computation graph
     agent.build_computation_graph()
+    # debugging continue from logprob!!
 
     # tensorflow: config, session, variable initialization
     agent.init_tf_sess()
@@ -1101,16 +1109,16 @@ def train_PG(
 
 
         # debug info
-        #print("#debug re_n: ", np.asarray(re_n))
-        #print('#debug re_n.shape: ', np.asarray(re_n).shape)
-        #print('#debug ob_no: ', ob_no)
-        #print('#debug ob_no.shape: ', ob_no.shape)
-        #print('#debug ac_na: ', ac_na)
-        #print('#debug ac_na.shape: ', ac_na.shape)
+        '''print("#debug re_n: ", np.asarray(re_n))
+        print('#debug re_n.shape: ', np.asarray(re_n).shape)
+        print('#debug ob_no: ', ob_no)
+        print('#debug ob_no.shape: ', ob_no.shape)
+        print('#debug ac_na: ', ac_na)
+        print('#debug ac_na.shape: ', ac_na.shape)'''
 
         q_n, adv_n = agent.estimate_return(ob_no, re_n)
-        print('#debug  q_n: ', q_n)
-        print('#debug adv_n: ', adv_n)
+        '''print('#debug  q_n: ', q_n)
+        print('#debug adv_n: ', adv_n)'''
 
         agent.update_parameters(ob_no, ac_na, q_n, adv_n)
 
@@ -1204,10 +1212,10 @@ def main():
 
     # run experiment with different seeds
     # in parallel
-    #for e in range(args.n_experiments):
+    for e in range(args.n_experiments):
 
     # set to one to first debug
-    for e in range(1):
+    #for e in range(1):
         seed = args.seed + 10*e
         print('Running experiment with seed %d'%seed)
 
