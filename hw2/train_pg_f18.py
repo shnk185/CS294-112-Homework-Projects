@@ -12,7 +12,7 @@ import os
 import time
 import inspect
 from math import ceil
-from multiprocessing import Process
+from multiprocessing import Process, Pool
 
 # get the smallest number s.t. 1 + eps != 1.0
 eps = np.finfo(np.float32).eps.item()
@@ -772,46 +772,7 @@ class Agent(object):
 
         """
 
-        #                           ----------PROBLEM 6----------
-        # Optimizing Neural Network Baseline
-        if self.nn_baseline:
-            # If a neural network baseline is used, set up the targets and the inputs for the
-            # baseline.
-            #
-            # Fit it to the current batch in order to use for the next iteration. Use the
-            # baseline_update_op you defined earlier.
-            #
-            # Hint #bl2: Instead of trying to target raw Q-values directly, rescale the
-            # targets to have mean zero and std=1. (Goes with Hint #bl1 in
-            # Agent.compute_advantage.)
 
-
-            # normalize q_values
-            normalized_q_n = match_distribution(q_n)
-
-            # run optimizer for baseline
-            baseline_time = time.time()
-
-            # run optimizer for some steps on same dataset
-            for i in range(10):
-                _, baseline_loss = self.sess.run([self.baseline_update_op,
-                                                self.baseline_loss],
-                                                feed_dict={self.sy_ob_no:ob_no,
-                                                self.sy_target_n:normalized_q_n})
-                # print the initial loss
-                if i == 0:
-                    print('baseline loss before: ', baseline_loss)
-
-            # find and print the baseline loss after optimizing
-            baseline_loss, baseline_loss_summary = self.sess.run([self.baseline_loss,
-                                                        self.baseline_loss_summary],
-                                                        feed_dict={self.sy_ob_no:ob_no,
-                                                        self.sy_target_n:normalized_q_n})
-            print('baseline loss after: ', baseline_loss)
-
-            # print the time to fit baseline and add summary for the baseline loss
-            print('time to fit baseline: ', time.time()-baseline_time)
-            self.writer.add_summary(baseline_loss_summary, global_step=self.gstep)
 
 
         # Performing the Policy Update
@@ -855,6 +816,48 @@ class Agent(object):
             print("Variable: ", k)
             print("Shape: ", v.shape)
             print(v)'''
+
+    def update_baseline(self, ob_no, ac_na, q_n, adv_n):
+        #                           ----------PROBLEM 6----------
+        # Optimizing Neural Network Baseline
+        if self.nn_baseline:
+            # If a neural network baseline is used, set up the targets and the inputs for the
+            # baseline.
+            #
+            # Fit it to the current batch in order to use for the next iteration. Use the
+            # baseline_update_op you defined earlier.
+            #
+            # Hint #bl2: Instead of trying to target raw Q-values directly, rescale the
+            # targets to have mean zero and std=1. (Goes with Hint #bl1 in
+            # Agent.compute_advantage.)
+
+
+            # normalize q_values
+            normalized_q_n = match_distribution(q_n)
+
+            # run optimizer for baseline
+            baseline_time = time.time()
+
+            # run optimizer for some steps on same dataset
+            for i in range(320):
+                _, baseline_loss = self.sess.run([self.baseline_update_op,
+                                                self.baseline_loss],
+                                                feed_dict={self.sy_ob_no:ob_no,
+                                                self.sy_target_n:normalized_q_n})
+                # print the initial loss
+                if i == 0:
+                    print('baseline loss before: ', baseline_loss)
+
+            # find and print the baseline loss after optimizing
+            baseline_loss, baseline_loss_summary = self.sess.run([self.baseline_loss,
+                                                        self.baseline_loss_summary],
+                                                        feed_dict={self.sy_ob_no:ob_no,
+                                                        self.sy_target_n:normalized_q_n})
+            print('baseline loss after: ', baseline_loss)
+
+            # print the time to fit baseline and add summary for the baseline loss
+            print('time to fit baseline: ', time.time()-baseline_time)
+            self.writer.add_summary(baseline_loss_summary, global_step=self.gstep)
 
 
 # Function that actually runs policy gradient
@@ -965,6 +968,46 @@ def train_PG(
         # set gstep to current itr
         agent.gstep = itr
 
+        if itr == 0:
+            sampling_start_time = time.time()
+
+            # get list of dicts containing data for each trajectory and total number
+            # of timesteps for which data is collected for this epoch
+            paths, timesteps_this_batch = agent.sample_trajectories(itr, env)
+
+            # give update when sampling ends and add batch timesteps to total
+            print('#debug sampling took: ', time.time()-sampling_start_time)
+            print("Exited sampling!")
+            total_timesteps += timesteps_this_batch
+
+            # Build arrays for obs, action and reward by concatenating across paths
+            # ob_no has form [total timesteps, ob_dim], each row containing a observation
+            ob_no = np.concatenate([path["observation"] for path in paths])
+
+            # ac_na has form [total_timesteps,] for discrete,
+            # [total_timesteps, ac_dim] for cont
+            ac_na = np.concatenate([path["action"] for path in paths])
+
+            # re_n has each element an array of rewards for a trajectory
+            re_n = [path["reward"] for path in paths]
+
+
+            # debug info
+            '''print("#debug re_n: ", np.asarray(re_n))
+            print('#debug re_n.shape: ', np.asarray(re_n).shape)
+            print('#debug ob_no: ', ob_no)
+            print('#debug ob_no.shape: ', ob_no.shape)
+            print('#debug ac_na: ', ac_na)
+            print('#debug ac_na.shape: ', ac_na.shape)'''
+
+            # get the calculated q values and advantages
+            q_n, adv_n = agent.estimate_return(ob_no, re_n)
+            '''print('#debug  q_n: ', q_n)
+            print('#debug adv_n: ', adv_n)'''
+
+        # run the update operations
+        agent.update_parameters(ob_no, ac_na, q_n, adv_n)
+
         sampling_start_time = time.time()
 
         # get list of dicts containing data for each trajectory and total number
@@ -1001,8 +1044,7 @@ def train_PG(
         '''print('#debug  q_n: ', q_n)
         print('#debug adv_n: ', adv_n)'''
 
-        # run the update operations
-        agent.update_parameters(ob_no, ac_na, q_n, adv_n)
+        agent.update_baseline(ob_no, ac_na, q_n, adv_n)
 
         # Log diagnostics
         returns = [path["reward"].sum() for path in paths]
