@@ -1,0 +1,25 @@
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+
+\begin{document}
+Under construction*
+\section*{Problem 1}
+\subsection*{(a)}
+$$
+\sum_{t=1}^{T}E_{\tau\sim p_{\theta}(\tau)}\nabla_{\theta}logp_{\theta}(a_{t}|s_{t})(b(s_{t}))
+=\sum_{t=1}^{T}\int p_{\theta}(\tau) \nabla_{\theta}logp_{\theta}(a_{t}|s_{t})b(s_{t})d\tau
+$$
+
+Using identity $p_{\theta}(\tau) = p_{\theta}(s_{t}, a_{t})p_{\theta}(\tau/s_{t},s_{t}|s_{t},a_{t})$
+
+$$=\sum_{t=1}^{T}\int p_{\theta}(s_{t},a_{t}) p_{\theta}(\tau/s_{t},a_{t}|s_{t},a_{t})\nabla_{\theta}logp_{\theta}(a_{t}|s_{t})b(s_{t})d\tau$$
+
+Using identity $d\tau = \int(\int d(\tau/s_{t},a_{t})da_{t})ds_{t}$
+$$=\sum_{t=1}^{T}\int p_{\theta}(s_{t},a_{t})p_{\theta}(\tau/s_{t},a_{t}|s_{t},a_{t})\nabla_{\theta}logp_{\theta}(a_{t}|s_{t})b(s_{t}) \int(\int d(\tau/s_{t},a_{t})da_{t})ds_{t}$$
+
+$$=\sum_{t=1}^{T}\int p_{\theta}(s_{t},a_{t})\nabla_{\theta}log p_{\theta}(a_{t}|s_{t})b(s_{t})\int(\int p_{\theta}(\tau/s_{t},a_{t}|s_{t},a_{t})d(\tau/s_{t},a_{t}))da_{t} ds_{t}$$
+
+$$=\sum_{t=1}^{T}\int (p_{\theta}(s_{t},a_{t})/p_{\theta}(a_{t}|s_{t}))b(s_{t})\nabla_{\theta}(\int p_{\theta}(a_{t}|s_{t})da_{t})ds_{t} $$
+
+$$=\sum_{t=1}^{T}\int (p_{\theta}(s_{t},a_{t})/p_{\theta}(a_{t}|s_{t}))b(s_{t})\nabla_{\theta}(1)ds_{t} = 0$$
+\end{document}
