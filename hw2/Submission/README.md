@@ -67,7 +67,7 @@ bash halfcheetah.sh
 ![Problem8_30](../graphs/data_30000/exp8_30000_s.png)
 
 ### Graph for batch size 50k
-![Problem8_50](../graphs/data_50000/exp8_50000_s.png)
+![Problem8_50](../graphs/data_50000/exp_8_50000_s.png)
 
 ### Graph for selected Batch size 50k and learning rate 2e-2
 ![Problem8_final](../graphs/data_exp8_parameters_fixed/exp8_parameters_fixed_s.png)
