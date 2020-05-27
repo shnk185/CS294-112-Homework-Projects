@@ -17,7 +17,7 @@ python3 train_pg_f18.py CartPole-v0 -n 100 -n 100 -b 5000 -e 3 -rtg --exp_name l
 ![Problem4_small_batch](../graphs/data_exp_1_short/exp_1_small_batch_s.png)
 
 ### Graph (large batch)
-![Problem4_large_batch](../graphs/data_exp_1_large/exp_1_large_batch.png)
+![Problem4_large_batch](../graphs/data_exp_1_large/exp_1_large_batch_s.png)
 
 ### Answers
 * Reward to go has better performance than trajectory centric one when not normalizing advantages
