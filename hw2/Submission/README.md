@@ -22,7 +22,7 @@ python3 train_pg_f18.py CartPole-v0 -n 100 -n 100 -b 5000 -e 3 -rtg --exp_name l
 ### Answers
 * Reward to go has better performance than trajectory centric one when not normalizing advantages
 * Yes, It helps stabilize the training process as can be seen in the first plot
-* Yes, It provides a better quality gradient to take a step on (one with less bias due to taking less number of samples)
+* Yes, It provides a better quality gradient to take a step on. (variance decreases with increase in number of samples)
 
 ## Problem 5 Inverted Pendulum
 * Commands
