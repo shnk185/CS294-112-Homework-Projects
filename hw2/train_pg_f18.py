@@ -554,6 +554,9 @@ class Agent(object):
             # increment steps and exit if done or steps exceed path length
             steps += 1
             if done or steps == self.max_path_length:
+                # note: we are not bootstrapping the reward for last state,
+                # this assumes our agent dies even if we forcefully end it's
+                # interaction with environment
                 break
 
         # format of path dict:
@@ -631,6 +634,7 @@ class Agent(object):
 
             Store the Q-values for all timesteps and all trajectories in a variable 'q_n',
             like the 'ob_no' and 'ac_na' above.
+
         """
         # if using rewards from future only
         if self.reward_to_go:
@@ -794,7 +798,7 @@ class Agent(object):
             baseline_time = time.time()
 
             # run optimizer for some steps on same dataset
-            for i in range(240):
+            for i in range(160):
                 _, baseline_loss = self.sess.run([self.baseline_update_op,
                                                 self.baseline_loss],
                                                 feed_dict={self.sy_ob_no:ob_no,
