@@ -16,10 +16,16 @@ def huber_loss(x, delta=1.0):
 def sample_n_unique(sampling_f, n):
     """Helper function. Given a function `sampling_f` that returns
     comparable objects, sample n such unique objects.
+
+    sampling_f: a lamda function for random numbers
+    n: number of points to sample
     """
+    # hold results
     res = []
     while len(res) < n:
+        # get a random integer
         candidate = sampling_f()
+        # if not already present, append
         if candidate not in res:
             res.append(candidate)
     return res
@@ -184,23 +190,36 @@ def minimize_and_clip(optimizer, objective, var_list, clip_val=10):
 def initialize_interdependent_variables(session, vars_list, feed_dict):
     """Initialize a list of variables one at a time, which is useful if
     initialization of some variables depends on initialization of the others.
+
+    vars_list: variables TODO: what is this?
     """
+    # this is tf.global_variables() when initializing q value networks
     vars_left = vars_list
+
+    # run till no variables left
     while len(vars_left) > 0:
+        # hold new variables left
         new_vars_left = []
+
+        # initialize as many independent variables possible as can be done
+        # TODO: why do we need to feed dict the obs, obs_next?
         for v in vars_left:
             try:
                 # If using an older version of TensorFlow, uncomment the line
                 # below and comment out the line after it.
 		#session.run(tf.initialize_variables([v]), feed_dict)
                 session.run(tf.variables_initializer([v]), feed_dict)
+            # if initialization fails, append to new_vars_left
             except tf.errors.FailedPreconditionError:
                 new_vars_left.append(v)
+
+        # unable to initialize variables, exit with exception
         if len(new_vars_left) >= len(vars_left):
-            # This can happend if the variables all depend on each other, or more likely if there's
+            # This can happen if the variables all depend on each other, or more likely if there's
             # another variable outside of the list, that still needs to be initialized. This could be
             # detected here, but life's finite.
-            raise Exception("Cycle in variable dependencies, or extenrnal precondition unsatisfied.")
+            raise Exception("Cycle in variable dependencies, or external precondition unsatisfied.")
+        # update vars_left list
         else:
             vars_left = new_vars_left
 
@@ -253,7 +272,6 @@ class ReplayBuffer(object):
         self.next_idx      = 0
         self.num_in_buffer = 0
 
-        # TODO what is this?
         # these are placeholders, numpy arrays to store these are defined later
         self.obs      = None
         self.action   = None
@@ -266,12 +284,24 @@ class ReplayBuffer(object):
         return batch_size + 1 <= self.num_in_buffer
 
     def _encode_sample(self, idxes):
+        """
+        idxes: indexes to retrieve
+        """
+        # get observation for each index of shape [h, w, frame_history_len*c]
+        # then add an empty outer dimension to observation corresponding to each index
+        # finally concatenate along this axis (extra dim is added just to concatenate)
         obs_batch      = np.concatenate([self._encode_observation(idx)[None] for idx in idxes], 0)
+        next_obs_batch = np.concatenate([self._encode_observation(idx + 1)[None] for idx in idxes], 0)
+
+        # get actions and rewards by indexing into the buffer at idxes
         act_batch      = self.action[idxes]
         rew_batch      = self.reward[idxes]
-        next_obs_batch = np.concatenate([self._encode_observation(idx + 1)[None] for idx in idxes], 0)
+
+        # if the current obs corresponding to idx results in done after executing
+        # action, set done mask to one else zero
         done_mask      = np.array([1.0 if self.done[idx] else 0.0 for idx in idxes], dtype=np.float32)
 
+        # return obs, act, rew, next_obs, done_mask batch
         return obs_batch, act_batch, rew_batch, next_obs_batch, done_mask
 
 
@@ -282,7 +312,7 @@ class ReplayBuffer(object):
 
         when observing `obs_batch[i]`, action `act_batch[i]` was taken,
         after which reward `rew_batch[i]` was received and subsequent
-        observation  next_obs_batch[i] was observed, unless the epsiode
+        observation  next_obs_batch[i] was observed, unless the episode
         was done which is represented by `done_mask[i]` which is equal
         to 1 if episode has ended as a result of that action.
 
@@ -308,8 +338,14 @@ class ReplayBuffer(object):
         done_mask: np.array
             Array of shape (batch_size,) and dtype np.float32
         """
+        # enforce that `batch number` number of samples are currently in buffer
         assert self.can_sample(batch_size)
+        # pass in a random_func, and batch size to helper,
+        # this just gets batch size number of random integers between zero
+        # and num_in_buffer - 2 TODO: why the -2?
         idxes = sample_n_unique(lambda: random.randint(0, self.num_in_buffer - 2), batch_size)
+
+        # TODO: what is this?
         return self._encode_sample(idxes)
 
     def encode_recent_observation(self):
@@ -357,20 +393,36 @@ class ReplayBuffer(object):
             if self.done[idx % self.size]:
                 start_idx = idx + 1
 
+        # start index points to first usable frame,
+        # end index points to overwrite position, so we get no of usable frames
+        # by their difference and subtracting from frame history len, we get missing
+        # context TODO: still not sure
         missing_context = self.frame_history_len - (end_idx - start_idx)
-        # if zero padding is needed for missing context
-        # or we are on the boundry of the buffer
 
+        # if zero padding is needed for missing context
+        # or we are on the boundary of the buffer
         if start_idx < 0 or missing_context > 0:
+            # add missing context number of empty frames
             frames = [np.zeros_like(self.obs[0]) for _ in range(missing_context)]
 
+            # append remaining frames
             for idx in range(start_idx, end_idx):
                 frames.append(self.obs[idx % self.size])
+
+            # concatenate along channel axis?
+            # TODO: not sure
             return np.concatenate(frames, 2)
 
         else:
             # this optimization has potential to saves about 30% compute time \o/
+            # TODO: compared to what? manually looping and concatenating?
+
+            # get the image height and width as obs dim [size_buffer, *dims_frame]
             img_h, img_w = self.obs.shape[1], self.obs.shape[2]
+
+            # slice observations to get frame_history_len number of elements,
+            # permute axes [size_buffer, h, w, c] -> [h, w, size_buffer, c]
+            # then reshape to [h, w, size*c]
             return self.obs[start_idx:end_idx].transpose(1, 2, 0, 3).reshape(img_h, img_w, -1)
 
     def store_frame(self, frame):
@@ -433,6 +485,7 @@ class ReplayBuffer(object):
         done: bool
             True if episode was finished after performing that action.
         """
+        # save provided action, reward, and done status at provided index idx
         self.action[idx] = action
         self.reward[idx] = reward
         self.done[idx]   = done

@@ -246,23 +246,32 @@ class QLearner(object):
     # assign operations created earlier in update target fn
     self.update_target_fn = tf.group(*update_target_fn)
 
-    # construct the replay buffer
+    # construct the replay buffer object using class in dqn_utils.py
     self.replay_buffer = ReplayBuffer(replay_buffer_size, frame_history_len, lander=lander)
+
+    # TODO: what is this?
     self.replay_buffer_idx = None
 
     ###############
     # RUN ENV     #
     ###############
+    # TODO: what is this?
     self.model_initialized = False
     self.num_param_updates = 0
     self.mean_episode_reward      = -float('nan')
     self.best_mean_episode_reward = -float('inf')
+
+    # reset the simulator
     self.last_obs = self.env.reset()
+    # to log progress periodically
     self.log_every_n_steps = 10000
 
+    # hold start time TODO: of what?
     self.start_time = None
+    # TODO: what is this?
     self.t = 0
 
+  # TODO: what is this?
   def stopping_criterion_met(self):
     return self.stopping_criterion is not None and self.stopping_criterion(self.env, self.t)
 
@@ -297,15 +306,31 @@ class QLearner(object):
     # may not yet have been initialized (but of course, the first step
     # might as well be random, since you haven't trained your net...)
 
-    #####
+    # self.last_obs contains last obs of simulator, i.e. the last frame encountered
+    # store this observation into replay buffer defined earlier,
+    # take a step using this observation (eps greedy) Use env.step(action)
+    # then store this obs, reward, action taken and next obs in the buffer
+    # using replay buffer api provided. point self.last_obs to the new obs
+    # if done, use env.reset() to get next obs
+    # Don't use self.last_obs directly as input to q value pred net, as we need
+    # 4 frame history to compute it.
+    # TODO: didn't get take random actions at start
+    # note: Is there indentation error?
+    ####
 
     # YOUR CODE HERE
+    pass
+
 
   def update_model(self):
     ### 3. Perform experience replay and train the network.
     # note that this is only done if the replay buffer contains enough samples
     # for us to learn something useful -- until then, the model will not be
     # initialized and random actions should be taken
+
+    # if no of timesteps have exceeded learning starts (default: 50 k)
+    # and this timestep is a multiple of learning freq (default: 4)
+    # and batch size number of points can be sampled from the buffer
     if (self.t > self.learning_starts and \
         self.t % self.learning_freq == 0 and \
         self.replay_buffer.can_sample(self.batch_size)):
@@ -342,14 +367,31 @@ class QLearner(object):
       # self.session.run(self.update_target_fn)
       # you should update every target_update_freq steps, and you may find the
       # variable self.num_param_updates useful for this (it was initialized to 0)
+
+      # first, use replay buffer to sample batch_size number of random transitions
+      # use replay buffer api to get this (dqn_utils.py)
+
+      # second, initialize both tgt net and q net if not initialized already
+      # using initialize_interdependent_variables (dqn_utils.py)
+      # model_initialized can be used to check status
+
+      # third, update the current q net using samples from buffer
+      # use self.train_fn (minimize total error) and
+      # self.total_error (find error on experience sampled)
+      # need to populate placeholders for obs, obs+1, ac, rew, done, and lr
+
+      # fourth, periodically update the target net
+      # using self.update_target_fn
       #####
 
       # YOUR CODE HERE
 
+      # increment number of parameter updates
       self.num_param_updates += 1
 
     self.t += 1
 
+  # TODO: what is this?
   def log_progress(self):
     episode_rewards = get_wrapper_by_name(self.env, "Monitor").get_episode_rewards()
 
