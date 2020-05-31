@@ -44,6 +44,12 @@ class ConstantSchedule(object):
         return self._v
 
 def linear_interpolation(l, r, alpha):
+    """
+    function to do linear interpolation
+    l: start point
+    r: end point
+    alpha: fraction of interval passed
+    """
     return l + alpha * (r - l)
 
 class PiecewiseSchedule(object):
@@ -65,21 +71,44 @@ class PiecewiseSchedule(object):
             `endpoints` this value is returned. If None then AssertionError is
             raised when outside value is requested.
         """
+        # get the timesteps, (these define the intervals of interpolation)
         idxes = [e[0] for e in endpoints]
+
+        # assert that the timesteps supplied are in increasing order
+        # otherwise TODO: why will it fail?
         assert idxes == sorted(idxes)
+
+        # save the interpolation type to use
         self._interpolation = interpolation
+
+        # value to be returned when we go outside of time intervals
+        # defined by endpoints
         self._outside_value = outside_value
+
+        # save the raw endpoints array of (timestep, value to start from)
         self._endpoints      = endpoints
 
     def value(self, t):
         """See Schedule.value"""
+        # zip(a[:-1], a[1:]) creates intervals from endpoints,
+        # a[1,2,3,4,5] -> a[(1,2),(2,3),(3,4),(4,5)]
+        # then iterate over it
+        # here each element is ((ep1, val1), (ep2, val2))
         for (l_t, l), (r_t, r) in zip(self._endpoints[:-1], self._endpoints[1:]):
+
+            # check if time is within interval (right not included)
             if l_t <= t and t < r_t:
+
+                # get fraction of time passed between current interval
+                # and get the interpolated value between l and r
                 alpha = float(t - l_t) / (r_t - l_t)
                 return self._interpolation(l, r, alpha)
 
         # t does not belong to any of the pieces, so doom.
+        # assert that outside value os specified
         assert self._outside_value is not None
+
+        # if timestep outside of intervals, return outside value
         return self._outside_value
 
 class LinearSchedule(object):
@@ -97,13 +126,21 @@ class LinearSchedule(object):
         final_p: float
             final output value
         """
+        # timestep at which we want to reach the final value
         self.schedule_timesteps = schedule_timesteps
+
+        # initial and final value
         self.final_p            = final_p
         self.initial_p          = initial_p
 
     def value(self, t):
         """See Schedule.value"""
+        # find the fraction of timesteps schedule that has passed
+        # set it to one if timesteps exceed schedule timesteps
         fraction  = min(float(t) / self.schedule_timesteps, 1.0)
+
+        # add fraction times delta to initial value,
+        # where delta is difference between final and initial value
         return self.initial_p + fraction * (self.final_p - self.initial_p)
 
 def compute_exponential_averages(variables, decay):
@@ -132,10 +169,16 @@ def minimize_and_clip(optimizer, objective, var_list, clip_val=10):
     `var_list` while ensure the norm of the gradients for each
     variable is clipped to `clip_val`
     """
+    # compute gradients of objective wrt all variables supplied
     gradients = optimizer.compute_gradients(objective, var_list=var_list)
+
+    # iterate over index, (grad wrt var, var)
     for i, (grad, var) in enumerate(gradients):
         if grad is not None:
+            # clip gradient of variable by norm (max allowed 10)
             gradients[i] = (tf.clip_by_norm(grad, clip_val), var)
+
+    # apply the gradients after clipping
     return optimizer.apply_gradients(gradients)
 
 def initialize_interdependent_variables(session, vars_list, feed_dict):
@@ -175,7 +218,7 @@ class ReplayBuffer(object):
     def __init__(self, size, frame_history_len, lander=False):
         """This is a memory efficient implementation of the replay buffer.
 
-        The sepecific memory optimizations use here are:
+        The specific memory optimizations use here are:
             - only store each frame once rather than k times
               even if every observation normally consists of k last frames
             - store frames as np.uint8 (actually it is most time-performance
@@ -183,7 +226,7 @@ class ReplayBuffer(object):
               time)
             - store frame_t and frame_(t+1) in the same buffer.
 
-        For the tipical use case in Atari Deep RL buffer with 1M frames the total
+        For the typical use case in Atari Deep RL buffer with 1M frames the total
         memory footprint of this buffer is 10^6 * 84 * 84 bytes ~= 7 gigabytes
 
         Warning! Assumes that returning frame of zeros at the beginning
@@ -196,16 +239,22 @@ class ReplayBuffer(object):
             Max number of transitions to store in the buffer. When the buffer
             overflows the old memories are dropped.
         frame_history_len: int
-            Number of memories to be retried for each observation.
+            Number of memories to be retrieved for each observation.
         """
+        # save if using lander task
         self.lander = lander
 
+        # save size (no ob observations to store) and history size for each obs
         self.size = size
         self.frame_history_len = frame_history_len
 
+        # next_idx: index to overwrite next to store in buffer
+        # num_in_buffer: no of data points in buffer currently
         self.next_idx      = 0
         self.num_in_buffer = 0
 
+        # TODO what is this?
+        # these are placeholders, numpy arrays to store these are defined later
         self.obs      = None
         self.action   = None
         self.reward   = None
@@ -213,6 +262,7 @@ class ReplayBuffer(object):
 
     def can_sample(self, batch_size):
         """Returns true if `batch_size` different transitions can be sampled from the buffer."""
+        # TODO: why +1 ?
         return batch_size + 1 <= self.num_in_buffer
 
     def _encode_sample(self, idxes):
@@ -272,30 +322,52 @@ class ReplayBuffer(object):
             and dtype np.uint8, where observation[:, :, i*img_c:(i+1)*img_c]
             encodes frame at time `t - frame_history_len + i`
         """
+        # enforce that there are non zero frames in buffer
         assert self.num_in_buffer > 0
+        # TODO: what is this?
+        # feed in index of last frame stored and mod by size
         return self._encode_observation((self.next_idx - 1) % self.size)
 
     def _encode_observation(self, idx):
+        # TODO: what is this?
+        # end_idx refers to buffer position to overwrite
         end_idx   = idx + 1 # make noninclusive
+
+        # get index of first frame
+        # note: frames needed are current .. current - (hist - 1)
         start_idx = end_idx - self.frame_history_len
+
         # this checks if we are using low-dimensional observations, such as RAM
         # state, in which case we just directly return the latest RAM.
+        # TODO: what is this?
         if len(self.obs.shape) == 2:
             return self.obs[end_idx-1]
+
         # if there weren't enough frames ever in the buffer for context
+        # set start index to zero if:
+        # don't have enough frames (going back frame_history_len takes us to negative index)
+        # and buffer is not full (if it is, we can get history frames using negative indices)
         if start_idx < 0 and self.num_in_buffer != self.size:
             start_idx = 0
+
+        # iterate over indices of current frame and last 3 frames
         for idx in range(start_idx, end_idx - 1):
+            # if episode ended in any of these indices, set start index to +1
+            # of that
             if self.done[idx % self.size]:
                 start_idx = idx + 1
+
         missing_context = self.frame_history_len - (end_idx - start_idx)
         # if zero padding is needed for missing context
         # or we are on the boundry of the buffer
+
         if start_idx < 0 or missing_context > 0:
             frames = [np.zeros_like(self.obs[0]) for _ in range(missing_context)]
+
             for idx in range(start_idx, end_idx):
                 frames.append(self.obs[idx % self.size])
             return np.concatenate(frames, 2)
+
         else:
             # this optimization has potential to saves about 30% compute time \o/
             img_h, img_w = self.obs.shape[1], self.obs.shape[2]
@@ -316,15 +388,30 @@ class ReplayBuffer(object):
         idx: int
             Index at which the frame is stored. To be used for `store_effect` later.
         """
+        # create empty numpy arrays to store stuff
+        # np.empty gives garbage values, which is marginally faster than np.zeros
         if self.obs is None:
+            # create array of dims [size_buffer, *dims_frame] to store obs
+            # use float 32 for lunar lander else use 8 bit int
             self.obs      = np.empty([self.size] + list(frame.shape), dtype=np.float32 if self.lander else np.uint8)
+
+            # create arrays of dims [size_buffer] to store
+            # actions (int 32), reward (float 32), done (bool)
             self.action   = np.empty([self.size],                     dtype=np.int32)
             self.reward   = np.empty([self.size],                     dtype=np.float32)
             self.done     = np.empty([self.size],                     dtype=np.bool)
+
+        # store frame supplied at next_idx in observation buffer
         self.obs[self.next_idx] = frame
 
+        # get the index at which frame is stored
         ret = self.next_idx
+
+        # increment the index by one and mod it by size to keep it within
+        # bounds of buffer size specified
         self.next_idx = (self.next_idx + 1) % self.size
+
+        # TODO: what is this?
         self.num_in_buffer = min(self.size, self.num_in_buffer + 1)
 
         return ret
@@ -349,4 +436,3 @@ class ReplayBuffer(object):
         self.action[idx] = action
         self.reward[idx] = reward
         self.done[idx]   = done
-

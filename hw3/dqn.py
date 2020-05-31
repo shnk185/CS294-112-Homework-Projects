@@ -63,39 +63,73 @@ class QLearner(object):
         tensorflow session to use.
     exploration: rl_algs.deepq.utils.schedules.Schedule
         schedule for probability of chosing random action.
+
+        here: LinearSchedule class from dqn_utils.py
+        default: Go from 1.0 to 0.1 in 1 million timesteps
     stopping_criterion: (env, t) -> bool
         should return true when it's ok for the RL algorithm to stop.
         takes in env and the number of steps executed so far.
+
+        default: None
     replay_buffer_size: int
         How many memories to store in the replay buffer.
+
+        default: 1 million
     batch_size: int
         How many transitions to sample each time experience is replayed.
+
+        default: 32
     gamma: float
         Discount Factor
+
+        default: 0.99
     learning_starts: int
         After how many environment steps to start replaying experiences
+        TODO: what is this?
+        default: 50 thousand
     learning_freq: int
         How many steps of environment to take between every experience replay
+
+        TODO: what is this?
+        default: 4
     frame_history_len: int
         How many past frames to include as input to the model.
+
+        TODO: how does this work?
+        default: 4
     target_update_freq: int
         How many experience replay rounds (not steps!) to perform between
         each update to the target Q network
+
+        TODO: is this n or k
+        default: 10 thousand
     grad_norm_clipping: float or None
         If not None gradients' norms are clipped to this value.
+
+        default: 10
     double_q: bool
         If True, then use double Q-learning to compute target values. Otherwise, use vanilla DQN.
         https://papers.nips.cc/paper/3964-double-q-learning.pdf
+
+        default: True
     """
+    # enforce that observation is a list of real numbers
+    # and action space is discrete
     assert type(env.observation_space) == gym.spaces.Box
     assert type(env.action_space)      == gym.spaces.Discrete
 
+    # save target update frequency, optimizer spec and batch size for replay
     self.target_update_freq = target_update_freq
     self.optimizer_spec = optimizer_spec
     self.batch_size = batch_size
+
+    # save learning frequency, learning start and stopping criterion
     self.learning_freq = learning_freq
     self.learning_starts = learning_starts
     self.stopping_criterion = stopping_criterion
+
+    # save gym environment (with wrapper), tf.Session() and exploration linear
+    # schedule
     self.env = env
     self.session = session
     self.exploration = exploration
@@ -105,37 +139,53 @@ class QLearner(object):
     # BUILD MODEL #
     ###############
 
+    # env.observation_space is (dim, ) for usual envs (non-image) like HalfCheetah
+    # or in this case the state of emulator, while for images it is
+    # (height, width, channels) so this is used to find if images are being used
     if len(self.env.observation_space.shape) == 1:
         # This means we are running on low-dimensional observations (e.g. RAM)
         input_shape = self.env.observation_space.shape
     else:
+        # unpack height width and channel size
         img_h, img_w, img_c = self.env.observation_space.shape
+
+        # set the input shape with the channel dimension multiplied by frame
+        # history size
         input_shape = (img_h, img_w, frame_history_len * img_c)
+
+    # get the number of discrete actions
     self.num_actions = self.env.action_space.n
 
     # set up placeholders
-    # placeholder for current observation (or state)
+    # placeholders for current and next observation (or state)
+    # dims: [None(for batch size), rest of dims]
+    # also use 8 bit int instead of float for lander
     self.obs_t_ph              = tf.placeholder(
         tf.float32 if lander else tf.uint8, [None] + list(input_shape))
-    # placeholder for current action
-    self.act_t_ph              = tf.placeholder(tf.int32,   [None])
-    # placeholder for current reward
-    self.rew_t_ph              = tf.placeholder(tf.float32, [None])
-    # placeholder for next observation (or state)
     self.obs_tp1_ph            = tf.placeholder(
         tf.float32 if lander else tf.uint8, [None] + list(input_shape))
+
+    # placeholders for current action and reward
+    # dims: [None(for batch size)]
+    self.act_t_ph              = tf.placeholder(tf.int32,   [None])
+    self.rew_t_ph              = tf.placeholder(tf.float32, [None])
+
+
     # placeholder for end of episode mask
     # this value is 1 if the next state corresponds to the end of an episode,
     # in which case there is no Q-value at the next state; at the end of an
     # episode, only the current state reward contributes to the target, not the
     # next state Q-value (i.e. target is just rew_t_ph, not rew_t_ph + gamma * q_tp1)
+    # TODO: why is this needed?
     self.done_mask_ph          = tf.placeholder(tf.float32, [None])
 
     # casting to float on GPU ensures lower data transfer times.
     if lander:
+      # if lander, just copy obs_t and obs_t'
       obs_t_float = self.obs_t_ph
       obs_tp1_float = self.obs_tp1_ph
     else:
+      # if other, type cast to float and convert values [0, 255] -> [0, 1]
       obs_t_float   = tf.cast(self.obs_t_ph,   tf.float32) / 255.0
       obs_tp1_float = tf.cast(self.obs_tp1_ph, tf.float32) / 255.0
 
@@ -156,6 +206,10 @@ class QLearner(object):
     # q_func_vars = tf.get_collection(tf.GraphKeys.GLOBAL_VARIABLES, scope='q_func')
     # Older versions of TensorFlow may require using "VARIABLES" instead of "GLOBAL_VARIABLES"
     # Tip: use huber_loss (from dqn_utils) instead of squared error when defining self.total_error
+
+    # create self.total_error, a scalar to minimize
+    # create / get all parameters of q func and target q func TODO: are they defined?
+    # self.total_loss should use huber_loss defined in dqn_utils.py TODO: find out why? instead of mse
     ######
 
     # YOUR CODE HERE
@@ -163,16 +217,33 @@ class QLearner(object):
     ######
 
     # construct optimization op (with gradient clipping)
+    # scalar placeholder for lr
     self.learning_rate = tf.placeholder(tf.float32, (), name="learning_rate")
+
+    # invoke optimizer defined in spec with lr placeholder and kwargs epsilon
+    # and lr_schedule
     optimizer = self.optimizer_spec.constructor(learning_rate=self.learning_rate, **self.optimizer_spec.kwargs)
+
+    # change the current q function variables (supplied as q_func_vars)
+    # to minimize total_error, using optimizer defined above and clipping the gradient
     self.train_fn = minimize_and_clip(optimizer, self.total_error,
                  var_list=q_func_vars, clip_val=grad_norm_clipping)
 
     # update_target_fn will be called periodically to copy Q network to target Q network
+    # this array holds the assign operations for all target net variables to
+    # `copy` value of current net variables
+    # note: non uniform lag (no averaging)
     update_target_fn = []
+
+    # sort both target net and current q net variables by their name and zip them
     for var, var_target in zip(sorted(q_func_vars,        key=lambda v: v.name),
                                sorted(target_q_func_vars, key=lambda v: v.name)):
+        # assign current q net variable to target net variable
+        # and append this operation? to update target
         update_target_fn.append(var_target.assign(var))
+
+    # create a single op to update the target net by grouping all variable
+    # assign operations created earlier in update target fn
     self.update_target_fn = tf.group(*update_target_fn)
 
     # construct the replay buffer
@@ -306,7 +377,10 @@ class QLearner(object):
         pickle.dump(episode_rewards, f, pickle.HIGHEST_PROTOCOL)
 
 def learn(*args, **kwargs):
+  # Create a Qlearner object by supplying args and kwargs
+  # TODO: what is this?
   alg = QLearner(*args, **kwargs)
+
   while not alg.stopping_criterion_met():
     alg.step_env()
     # at this point, the environment should have been advanced one step (and
@@ -314,4 +388,3 @@ def learn(*args, **kwargs):
     # observation
     alg.update_model()
     alg.log_progress()
-
