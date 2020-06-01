@@ -14,6 +14,7 @@ class NoopResetEnv(gym.Wrapper):
         No-op is assumed to be action 0.
         """
         super(NoopResetEnv, self).__init__(env)
+        # TODO: what is this?
         self.noop_max = noop_max
         assert env.unwrapped.get_action_meanings()[0] == 'NOOP'
 
@@ -44,6 +45,7 @@ class EpisodicLifeEnv(gym.Wrapper):
         Done by DeepMind for the DQN and co. since it helps value estimation.
         """
         super(EpisodicLifeEnv, self).__init__(env)
+        # TODO: what is this?
         self.lives = 0
         self.was_real_done  = True
         self.was_real_reset = False
@@ -141,12 +143,20 @@ def wrap_deepmind_ram(env):
     return env
 
 def wrap_deepmind(env):
+    """
+    This is overriding some of the behavior of the simulator
+    """
+    # enforce frame skipping is disabled in environment
     assert 'NoFrameskip' in env.spec.id
+    # TODO: what is this?
     env = EpisodicLifeEnv(env)
     env = NoopResetEnv(env, noop_max=30)
     env = MaxAndSkipEnv(env, skip=4)
+
     if 'FIRE' in env.unwrapped.get_action_meanings():
         env = FireResetEnv(env)
+    # seems to resize frame
     env = ProcessFrame84(env)
+    # rewards are just +1, 0 and -1
     env = ClippedRewardsWrapper(env)
     return env

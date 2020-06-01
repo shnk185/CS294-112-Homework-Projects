@@ -1,5 +1,6 @@
 import argparse
 import gym
+# wrappers are used to transform an environemt in a modular way
 from gym import wrappers
 import os.path as osp
 import random
@@ -25,7 +26,7 @@ def atari_model(img_in, num_actions, scope, reuse=False):
     scope: scope to use for defining this network
     reuse: whether to reuse variables
     """
-    with tf.variable_scope(scope, reuse=reuse):
+    with tf.variable_scope(scope, reuse=tf.AUTO_REUSE):
         # set out to image
         out = img_in
         # defines convolutional neural network
@@ -65,10 +66,10 @@ def atari_learn(env,
     """
     env: gym environment with wrapper
     session: tensorflow session
-    num_timesteps: TODO: what is this?
+    num_timesteps: TODO: what is this? default: 2e8 (200 million)
     """
     # This is just a rough estimate
-    # TODO: what is this?
+    # TODO: what is this? (50 million)
     num_iterations = float(num_timesteps) / 4.0
 
     # a multiplier for the learning rate schedule
@@ -94,13 +95,14 @@ def atari_learn(env,
         lr_schedule=lr_schedule
     )
 
-    # TODO: what is this?
+    # check if total number of timesteps according to
+    # wrapper exceed num_timesteps (default 2e8)
     def stopping_criterion(env, t):
         # notice that here t is the number of steps of the wrapped env,
         # which is different from the number of steps in the underlying env
         return get_wrapper_by_name(env, "Monitor").get_total_steps() >= num_timesteps
 
-    # A piecewise shedule for explorateion, TODO: is this epsilon?
+    # A piecewise shedule for exploration (this is epsilon)
     # start from 1 and decay to 1e-2
     exploration_schedule = PiecewiseSchedule(
         [
@@ -128,7 +130,7 @@ def atari_learn(env,
         grad_norm_clipping=10,
         double_q=True
     )
-    # close env # TODO: what is this?
+    # close then env
     env.close()
 
 def get_available_gpus():
@@ -156,6 +158,8 @@ def get_session():
     """
     Creates a tensorflow tf.Session() object according to configuration
     and returns it
+
+    note: does 'not' initialize global variables
     """
     tf.reset_default_graph()
     tf_config = tf.ConfigProto(
@@ -167,7 +171,9 @@ def get_session():
 
 def get_env(task, seed):
     """
-    task:
+    Returns the environment object with custom wrapper and monitoring enabled.
+
+    task: unused
     seed: random seed to use
     """
     # create gym environment
@@ -177,9 +183,15 @@ def get_env(task, seed):
     set_global_seeds(seed)
     env.seed(seed)
 
-    # TODO: what is this?
+    # sets the export directory
     expt_dir = '/tmp/hw3_vid_dir2/'
+
+    # create a wrapper monitor logging to above directory
+    # force deletes existing data, it can be used to record video and stats
     env = wrappers.Monitor(env, osp.join(expt_dir, "gym"), force=True)
+
+    # Overrides some behavior of simulator, like clipping rewards to [-1,0,1]
+    # and resizing the frames
     env = wrap_deepmind(env)
 
     # return gym environment

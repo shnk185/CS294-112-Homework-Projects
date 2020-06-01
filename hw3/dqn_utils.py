@@ -5,8 +5,14 @@ import tensorflow as tf
 import numpy as np
 import random
 
+# A loss function used in robust regression, less sensitive to outliers than mse
 def huber_loss(x, delta=1.0):
-    # https://en.wikipedia.org/wiki/Huber_loss
+    """
+    huber loss is quadratic when difference is small  and linear when difference
+    is large. This makes it robust to large values of difference compared to mse
+
+    TODO: add more comments
+    """
     return tf.where(
         tf.abs(x) < delta,
         tf.square(x) * 0.5,
@@ -181,7 +187,7 @@ def minimize_and_clip(optimizer, objective, var_list, clip_val=10):
     # iterate over index, (grad wrt var, var)
     for i, (grad, var) in enumerate(gradients):
         if grad is not None:
-            # clip gradient of variable by norm (max allowed 10)
+            # clip gradient of variable by norm (max allowed 10) (l2 norm)
             gradients[i] = (tf.clip_by_norm(grad, clip_val), var)
 
     # apply the gradients after clipping
@@ -463,7 +469,7 @@ class ReplayBuffer(object):
         # bounds of buffer size specified
         self.next_idx = (self.next_idx + 1) % self.size
 
-        # TODO: what is this?
+        # TODO: what is this? why cannot we use just a mod operation here?
         self.num_in_buffer = min(self.size, self.num_in_buffer + 1)
 
         return ret
