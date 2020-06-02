@@ -11,6 +11,8 @@ import dqn
 from dqn_utils import *
 
 def lander_model(obs, num_actions, scope, reuse=False):
+    # reuse argument modified to be compatible with tf 1.13x
+    reuse = tf.AUTO_REUSE if reuse == True else None
     with tf.variable_scope(scope, reuse=reuse):
         out = obs
         with tf.variable_scope("action_value"):

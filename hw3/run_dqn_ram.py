@@ -13,6 +13,8 @@ from atari_wrappers import *
 
 
 def atari_model(ram_in, num_actions, scope, reuse=False):
+    # reuse argument modified to be compatible with tf 1.13x
+    reuse = tf.AUTO_REUSE if reuse == True else None
     with tf.variable_scope(scope, reuse=reuse):
         out = ram_in
         #out = tf.concat(1,(ram_in[:,4:5],ram_in[:,8:9],ram_in[:,11:13],ram_in[:,21:22],ram_in[:,50:51], ram_in[:,60:61],ram_in[:,64:65]))

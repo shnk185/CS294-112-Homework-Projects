@@ -183,7 +183,9 @@ class QLearner(object):
     # in which case there is no Q-value at the next state; at the end of an
     # episode, only the current state reward contributes to the target, not the
     # next state Q-value (i.e. target is just rew_t_ph, not rew_t_ph + gamma * q_tp1)
-    # TODO: why is this needed?, and why is this float instead of int or bool?
+
+    # this mask can be used to mask values of next state when action in current
+    # state led to termination when it was sampled, so tgt = reward only
     self.done_mask_ph          = tf.placeholder(tf.float32, [None])
 
     # casting to float on GPU ensures lower data transfer times.
@@ -224,11 +226,12 @@ class QLearner(object):
     # define current and target q net
     # TODO: we should feed in the next observation?
     # TODO: Is reuse = True so that we can use both placeholders with same convnet?
-    q_curr = q_func(img_in=obs_tp1_float, num_actions=self.num_actions, scope=
-                    "q_curr", reuse=True)
+    # both will give q values of all actions when in obs s'
+    q_curr = q_func(obs_tp1_float, num_actions=self.num_actions, scope=
+                    "q_curr", reuse=False)
     if double_q:
-      q_tgt = q_func(img_in=obs_tp1_float, num_actions=self.num_actions, scope=
-                    "q_tgt", reuse=True)
+      q_tgt = q_func(obs_tp1_float, num_actions=self.num_actions, scope=
+                    "q_tgt", reuse=False)
 
     # TODO: is action corresponding to next obs? Q(s', a') is needed.
     # No, I think I need to take the max, but what about dqn?
@@ -256,9 +259,9 @@ class QLearner(object):
     #self.q_vals_next = q_vals_next
 
     # compute the target value as reward + discount * next_q
-    # apply boolean mask to q_vals_next to remove
-    # TODO: (potential bug) elementwise multiplication should be doen instead
-    targets = self.rew_t_ph + (gamma * tf.boolean_mask(q_vals_next, self.act_t_ph))
+    # apply boolean mask to q_vals_next by multiplying with done_mask_ph
+    # TODO: (potential bug) is masking correct? (I think I am masking invert)
+    targets = self.rew_t_ph + (gamma * (q_vals_next * (1-self.done_mask_ph)))
 
     # TODO: (Potential bug) gradient can flow through this also!
     # TODO: maybe this will work
@@ -268,7 +271,7 @@ class QLearner(object):
 
     # note: using same scope and reuse true to use same convnet
     # feed in current obs to get q values for all actions possible
-    q_curr_pred = q_func(img_in=obs_t_float, num_actions=self.num_actions, scope=
+    q_curr_pred = q_func(obs_t_float, num_actions=self.num_actions, scope=
                     "q_curr", reuse=True)
     self.q_curr_pred = q_curr_pred # expose to self.step()
 
@@ -321,15 +324,19 @@ class QLearner(object):
     # construct the replay buffer object using class in dqn_utils.py
     self.replay_buffer = ReplayBuffer(replay_buffer_size, frame_history_len, lander=lander)
 
-    # TODO: what is this?
+    # Used after storing obs, to keep the index to later store ac, r, and done
     self.replay_buffer_idx = None
 
     ###############
     # RUN ENV     #
     ###############
-    # TODO: what is this?
+    # whether q learning net has been initialized (first 50k tf it is not used)
     self.model_initialized = False
+
+    # number of param updates to current q net
     self.num_param_updates = 0
+
+    # TODO: what is this?
     self.mean_episode_reward      = -float('nan')
     self.best_mean_episode_reward = -float('inf')
 
@@ -428,6 +435,7 @@ class QLearner(object):
       # action is the index of maximum q value
       ac_next = np.argmax(q_vals)
 
+      #print(ac_next)
     # take this action in the environment
     obs, rew, done, _ = self.env.step(ac_next)
 
@@ -533,6 +541,7 @@ class QLearner(object):
       if self.num_param_updates % self.target_update_freq == 0:
         _ = self.session.run(self.update_target_fn)
 
+    # time incremented regardless
     self.t += 1
 
   # TODO: what is this?

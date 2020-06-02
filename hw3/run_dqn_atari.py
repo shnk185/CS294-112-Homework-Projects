@@ -26,7 +26,9 @@ def atari_model(img_in, num_actions, scope, reuse=False):
     scope: scope to use for defining this network
     reuse: whether to reuse variables
     """
-    with tf.variable_scope(scope, reuse=tf.AUTO_REUSE):
+    # reuse argument modified to be compatible with tf 1.13x
+    reuse = tf.AUTO_REUSE if reuse == True else None
+    with tf.variable_scope(scope, reuse=reuse):
         # set out to image
         out = img_in
         # defines convolutional neural network

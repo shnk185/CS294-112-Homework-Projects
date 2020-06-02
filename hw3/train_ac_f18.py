@@ -68,6 +68,27 @@ def setup_logger(logdir, locals_):
     params = {k: locals_[k] if k in locals_ else None for k in args}
     logz.save_params(params)
 
+# get the smallest number s.t. 1 + eps != 1.0
+eps = np.finfo(np.float32).eps.item()
+
+# Utilities
+def match_distribution(arr, req_mean=0., req_std=1.):
+    """
+    Matches the mean and standard deviation of
+    given arr to provided values
+
+    arr: array to manipulate
+    req_mean: value to shift the mean to
+    req_std: required spread
+    """
+    # zero center the array by subtracting mean and dividing by std
+    arr = (arr - np.mean(arr)) / (np.std(arr) + eps)
+
+    # shift the mean and std to the target values
+    arr = req_mean + (arr * (req_std + eps))
+
+    return arr
+
 #============================================================================================#
 # Actor Critic
 #============================================================================================#
@@ -207,7 +228,7 @@ class Agent(object):
                                         shape=(self.ac_dim,),
                                         initializer=tf.truncated_normal_initializer(),
                                         trainable=True) #(ac_dim,)
-                                        
+
             return (sy_mean, sy_logstd)
 
     def sample_action(self, policy_parameters):
@@ -234,15 +255,27 @@ class Agent(object):
 
                  This reduces the problem to just sampling z. (Hint: use tf.random_normal!)
         """
-        raise NotImplementedError
+        #raise NotImplementedError
         if self.discrete:
+            # the policy parameters correspond to raw action logits for each obs
             sy_logits_na = policy_parameters
             # YOUR_HW2 CODE_HERE
-            sy_sampled_ac = None
+            # choose action by sampling from distribution having probabilities
+            # according to logits
+            sy_sampled_ac = tf.transpose(tf.random.categorical(logits=sy_logits_na,
+                                                            num_samples=1))[0]
         else:
+            # unpack the policy parameters tuple to means and logstd
             sy_mean, sy_logstd = policy_parameters
+
             # YOUR_HW2 CODE_HERE
-            sy_sampled_ac = None
+
+            # random noise of same shape as means
+            noise = tf.random_normal(shape = tf.shape(sy_mean))
+
+            # sample using reparameterization trick
+            sy_sampled_ac = sy_mean + (tf.math.exp(sy_logstd) * noise)
+
         return sy_sampled_ac
 
     def get_log_prob(self, policy_parameters, sy_ac_na):
@@ -266,15 +299,40 @@ class Agent(object):
                 For the discrete case, use the log probability under a categorical distribution.
                 For the continuous case, use the log probability under a multivariate gaussian.
         """
-        raise NotImplementedError
+        #raise NotImplementedError
+
         if self.discrete:
+            # get logits of dims (bs, no of actions)
             sy_logits_na = policy_parameters
             # YOUR_HW2 CODE_HERE
-            sy_logprob_n = None
+
+            # convert max indices to their one hot encoding, feed sy_ac_na
+            index_to_nd = tf.one_hot(sy_ac_na, depth=self.ac_dim)
+
+            # get the log probability of the selected actions, multiply
+            # by -ve to get it as positive (same as cont.)
+            sy_logprob_n = -1 * tf.nn.softmax_cross_entropy_with_logits(
+                                                            labels=index_to_nd,
+                                                            logits=sy_logits_na)
+
+            sy_logprob_n = tf.cast(sy_logprob_n, dtype=tf.float32)
         else:
+            # unpack the policy parameters tuple to means and logstd
             sy_mean, sy_logstd = policy_parameters
+
             # YOUR_HW2 CODE_HERE
-            sy_logprob_n = None
+
+            # create a multivariate gaussian distribution with means predicted
+            # by nn and use trainable logstd to define std of each dimension
+            mvn = tfp.distributions.MultivariateNormalDiag(loc=sy_mean,
+                                                        scale_diag=tf.math.exp(
+                                                        sy_logstd))
+
+            # get log prob of selected actions from probability distribution
+            sy_logprob_n = mvn.log_prob(sy_ac_na, name='get_log_probability')
+
+            sy_logprob_n = tf.cast(sy_logprob_n, dtype=tf.float32)
+
         return sy_logprob_n
 
     def build_computation_graph(self):
@@ -311,10 +369,13 @@ class Agent(object):
 
         # We can also compute the logprob of the actions that were actually taken by the policy
         # This is used in the loss function.
-        self.sy_logprob_n = self.get_log_prob(self.policy_parameters, self.sy_ac_na)
+        self.sy_logprob_n = self.get_log_prob(self.policy_parameters,
+                                                self.sy_ac_na)
 
         actor_loss = tf.reduce_sum(-self.sy_logprob_n * self.sy_adv_n)
-        self.actor_update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(actor_loss)
+        self.actor_update_op = tf.train.AdamOptimizer(
+                                                    self.learning_rate
+                                                    ).minimize(actor_loss)
 
         # define the critic
         self.critic_prediction = tf.squeeze(build_mlp(
@@ -323,50 +384,125 @@ class Agent(object):
                                 "nn_critic",
                                 n_layers=self.n_layers,
                                 size=self.size))
+
         self.sy_target_n = tf.placeholder(shape=[None], name="critic_target", dtype=tf.float32)
-        self.critic_loss = tf.losses.mean_squared_error(self.sy_target_n, self.critic_prediction)
-        self.critic_update_op = tf.train.AdamOptimizer(self.learning_rate).minimize(self.critic_loss)
+        self.critic_loss = tf.losses.mean_squared_error(
+                                                        self.sy_target_n,
+                                                        self.critic_prediction)
+        self.critic_update_op = tf.train.AdamOptimizer(
+                                                        self.learning_rate/2
+                                                        ).minimize(
+                                                        self.critic_loss)
 
     def sample_trajectories(self, itr, env):
+        """
+        Collect paths until we have enough timesteps
+
+        itr: epoch number (to periodically show simulator)
+        env: gym env to use
+        """
         # Collect paths until we have enough timesteps
         timesteps_this_batch = 0
+
+        # list of dicts containing observations,
+        # actions and rewards for each trajectory
         paths = []
+
+        # run till collect enough data
         while True:
-            animate_this_episode=(len(paths)==0 and (itr % 10 == 0) and self.animate)
+            # animate first path of episode at gaps of 10 epochs when animate True
+            animate_this_episode=(len(paths)==0 and (itr % 10 == 0)
+                                    and self.animate)
+
+            # get a dict of observation, reward and actions then append to paths
             path = self.sample_trajectory(env, animate_this_episode)
             paths.append(path)
-            timesteps_this_batch += pathlength(path)
+
+            # print pathlength
+            eplength = pathlength(path)
+            print('#debug eplength: ', eplength)
+
+            # stop gathering data if total timesteps collected exceed batch size
+            timesteps_this_batch += eplength
+
             if timesteps_this_batch > self.min_timesteps_per_batch:
                 break
+
+        # return paths and total timesteps for complete sampling
         return paths, timesteps_this_batch
 
     def sample_trajectory(self, env, animate_this_episode):
+        """
+        Sample a single trajectory till it ends
+
+        env: gym environment to use
+        animate_this_episode: whether to animate this episode
+        """
+        # obtain the reset state
         ob = env.reset()
+
+        # hold obs, actions, rewards, next obs and terminal status by policy
+        # and no of steps
         obs, acs, rewards, next_obs, terminals = [], [], [], [], []
         steps = 0
+
+        # run till end of episode
         while True:
+            # animate the episode if required
             if animate_this_episode:
                 env.render()
                 time.sleep(0.1)
+
+            # append observation on which we will do computations
             obs.append(ob)
-            raise NotImplementedError
-            ac = None # YOUR HW2 CODE HERE
+
+            #raise NotImplementedError
+
+            # get the action corresponding to the last observation
+            # adding one extra dimension to the observation for batch size
+            ac = self.sess.run(self.sy_sampled_ac,
+                                feed_dict={self.sy_ob_no: [obs[-1]]}) # YOUR HW2 CODE HERE
+
+            #print('#debug ac: ', ac)
+
+            # append action to action list
             ac = ac[0]
+
             acs.append(ac)
+
             ob, rew, done, _ = env.step(ac)
+
             # add the observation after taking a step to next_obs
             # YOUR CODE HERE
-            raise NotImplementedError
+            # raise NotImplementedError
+            next_obs.append(ob)
+
+            # append reward for current action
             rewards.append(rew)
+
+            # increment steps
             steps += 1
+
             # If the episode ended, the corresponding terminal value is 1
             # otherwise, it is 0
             # YOUR CODE HERE
+            terminals.append(1 if done else 0)
+
+            # TODO: (potential bug) Why is there an else statement here?
+            # TODO: why are we terminating one step before, is it to prevent
+            # last_state from occuring in the obs?
             if done or steps > self.max_path_length:
-                raise NotImplementedError
+                #raise NotImplementedError
                 break
-            else:
-                raise NotImplementedError
+            #else:
+            #    raise NotImplementedError
+
+        # format of path dict:
+        # format obs: [[obs1], ..] for both
+        # format reward: [rew1, ..] for both
+        # format action: [ind1, ..] (discrete), [[ac1], ..] (cont.)
+        # format next_obs: [[obs1], ..] for both
+        # format terminal: [ter1, ..] for both (possible values 1 or 0)
         path = {"observation" : np.array(obs, dtype=np.float32),
                 "reward" : np.array(rewards, dtype=np.float32),
                 "action" : np.array(acs, dtype=np.float32),
@@ -400,12 +536,25 @@ class Agent(object):
         # Note: don't forget to use terminal_n to cut off the V(s') term when computing Q(s, a)
         # otherwise the values will grow without bound.
         # YOUR CODE HERE
-        raise NotImplementedError
-        adv_n = None
+
+        # get estimated value of next states
+        vals_next = self.sess.run(self.critic_prediction,
+                                    feed_dict={self.sy_ob_no:next_ob_no})
+
+        # get q values of s,a pairs
+        q_values = re_n + self.gamma * (vals_next * (1-terminal_n))
+
+        # get estimated value of current states
+        vals_now = self.sess.run(self.critic_prediction,
+                                    feed_dict={self.sy_ob_no:ob_no})
+
+        #raise NotImplementedError
+
+        adv_n = q_values - vals_now
 
         if self.normalize_advantages:
-            raise NotImplementedError
-            adv_n = None # YOUR_HW2 CODE_HERE
+            #raise NotImplementedError
+            adv_n = adv_n = match_distribution(adv_n) # YOUR_HW2 CODE_HERE
         return adv_n
 
     def update_critic(self, ob_no, next_ob_no, re_n, terminal_n):
@@ -435,7 +584,39 @@ class Agent(object):
         # Note: don't forget to use terminal_n to cut off the V(s') term when computing the target
         # otherwise the values will grow without bound.
         # YOUR CODE HERE
-        raise NotImplementedError
+
+        # iterate num_target_updates * num_grad_steps_per_target_update times
+        for critic_update in range(self.num_grad_steps_per_target_update * \
+                                    self.num_target_updates):
+
+            # recompute target using updated net periodically
+            # note: this runs at initial iteration also, as required
+            if critic_update % self.num_grad_steps_per_target_update == 0:
+                # get next state value estimates
+                value_next = self.sess.run(self.critic_prediction,
+                                            feed_dict={self.sy_ob_no:next_ob_no})
+
+                # compute targets by adding rewards to discounted value of next state
+                # value estimates (masked by terminal_n)
+                target = re_n + (self.gamma * (value_next * (1-terminal_n)))
+
+            # get state value estimates of current observations
+            # TODO: (potential bug) Need not compute separately, feed in obs now instead
+            #value_now = self.sess.run(self.critic_prediction,
+            #                            feed_dict={self.sy_ob_no:ob_no})
+
+
+            # take a gradient step using latest predicted value of current state
+            # and target estimated periodically
+            critic_loss, _ = self.sess.run([self.critic_loss,
+                                            self.critic_update_op],
+                                            feed_dict={
+                                            self.sy_target_n:target,
+                                            self.sy_ob_no:ob_no})
+
+
+
+        #raise NotImplementedError
 
     def update_actor(self, ob_no, ac_na, adv_n):
         """
@@ -569,16 +750,34 @@ def train_AC(
 
     total_timesteps = 0
     for itr in range(n_iter):
+        # print epoch number
         print("********** Iteration %i ************"%itr)
+
+        sampling_start_time = time.time()
+
+        # get list of dicts containing data for each trajectory and total number
+        # of timesteps for which data is collected for this epoch
         paths, timesteps_this_batch = agent.sample_trajectories(itr, env)
         total_timesteps += timesteps_this_batch
+        print("Exited sampling!")
+        print('#debug sampling took: ', time.time()-sampling_start_time)
+
 
         # Build arrays for observation, action for the policy gradient update by concatenating
         # across paths
+        # ob_no, next_ob_no has form [total timesteps, ob_dim], each row
+        # containing a observation
         ob_no = np.concatenate([path["observation"] for path in paths])
-        ac_na = np.concatenate([path["action"] for path in paths])
-        re_n = np.concatenate([path["reward"] for path in paths])
         next_ob_no = np.concatenate([path["next_observation"] for path in paths])
+
+        # ac_na has form [total_timesteps,] for discrete,
+        # [total_timesteps, ac_dim] for cont
+        ac_na = np.concatenate([path["action"] for path in paths])
+
+        # re_n has each element an array of rewards for a trajectory
+        re_n = np.concatenate([path["reward"] for path in paths])
+
+        # terminal_n has form [total_timesteps, ] for both
         terminal_n = np.concatenate([path["terminal"] for path in paths])
 
         # Call tensorflow operations to:
@@ -586,7 +785,20 @@ def train_AC(
         # (2) use the updated critic to compute the advantage by, calling agent.estimate_advantage
         # (3) use the estimated advantage values to update the actor, by calling agent.update_actor
         # YOUR CODE HERE
-        raise NotImplementedError
+
+        # update the critic
+        agent.update_critic(ob_no, next_ob_no, re_n, terminal_n)
+
+
+
+        # compute advantage
+        adv_n = agent.estimate_advantage(ob_no, next_ob_no, re_n, terminal_n)
+
+        # update actor
+        agent.update_actor(ob_no, ac_na, adv_n)
+
+
+        #raise NotImplementedError
 
         # Log diagnostics
         returns = [path["reward"].sum() for path in paths]
