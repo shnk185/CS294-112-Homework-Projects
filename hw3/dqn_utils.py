@@ -11,8 +11,14 @@ def huber_loss(x, delta=1.0):
     huber loss is quadratic when difference is small  and linear when difference
     is large. This makes it robust to large values of difference compared to mse
 
-    TODO: add more comments
+    x: difference between prediction and target
+    note: this is operating on a vector (bs, ), so results will be `per` element
     """
+
+    # this does the following:
+    # if diff is less than delta, return 0.5 * (square(diff))
+    # else return delta * (abs(diff) - 0.5 * delta)
+
     return tf.where(
         tf.abs(x) < delta,
         tf.square(x) * 0.5,
@@ -371,7 +377,6 @@ class ReplayBuffer(object):
         return self._encode_observation((self.next_idx - 1) % self.size)
 
     def _encode_observation(self, idx):
-        # TODO: what is this?
         # end_idx refers to buffer position to overwrite
         end_idx   = idx + 1 # make noninclusive
 
@@ -381,7 +386,6 @@ class ReplayBuffer(object):
 
         # this checks if we are using low-dimensional observations, such as RAM
         # state, in which case we just directly return the latest RAM.
-        # TODO: what is this?
         if len(self.obs.shape) == 2:
             return self.obs[end_idx-1]
 
@@ -402,7 +406,7 @@ class ReplayBuffer(object):
         # start index points to first usable frame,
         # end index points to overwrite position, so we get no of usable frames
         # by their difference and subtracting from frame history len, we get missing
-        # context TODO: still not sure
+        # context (frames which we don't have)
         missing_context = self.frame_history_len - (end_idx - start_idx)
 
         # if zero padding is needed for missing context
@@ -411,17 +415,18 @@ class ReplayBuffer(object):
             # add missing context number of empty frames
             frames = [np.zeros_like(self.obs[0]) for _ in range(missing_context)]
 
-            # append remaining frames
+            # append remaining frames (this includes latest frame as end_idx
+            # points to overwrite location)
             for idx in range(start_idx, end_idx):
                 frames.append(self.obs[idx % self.size])
 
-            # concatenate along channel axis?
-            # TODO: not sure
+            # concatenate along channel axis
             return np.concatenate(frames, 2)
-
+        # if no context is missing, use slicing, transposing and reshaping to
+        # save compute time
         else:
             # this optimization has potential to saves about 30% compute time \o/
-            # TODO: compared to what? manually looping and concatenating?
+            # TODO: compared to manually looping and concatenating?
 
             # get the image height and width as obs dim [size_buffer, *dims_frame]
             img_h, img_w = self.obs.shape[1], self.obs.shape[2]
@@ -469,7 +474,8 @@ class ReplayBuffer(object):
         # bounds of buffer size specified
         self.next_idx = (self.next_idx + 1) % self.size
 
-        # TODO: what is this? why cannot we use just a mod operation here?
+        # this keeps num in buffer constant when we continue beyond
+        # filling the buffer (as need to generate random indexes for sampling)
         self.num_in_buffer = min(self.size, self.num_in_buffer + 1)
 
         return ret

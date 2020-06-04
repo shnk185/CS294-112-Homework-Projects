@@ -84,19 +84,27 @@ class MaxAndSkipEnv(gym.Wrapper):
         """Return only every `skip`-th frame"""
         super(MaxAndSkipEnv, self).__init__(env)
         # most recent raw observations (for max pooling across time steps)
+
+        # deque allows efficient appends and pops from both ends,
+        # this deque can store 2 obs
         self._obs_buffer = deque(maxlen=2)
+
+        # skip rate
         self._skip       = skip
 
+    # take a step
     def _step(self, action):
         total_reward = 0.0
         done = None
         for _ in range(self._skip):
             obs, reward, done, info = self.env.step(action)
+            # append obs to obs buffer
             self._obs_buffer.append(obs)
             total_reward += reward
             if done:
                 break
 
+        # this performs max pooling on the frames in buffer
         max_frame = np.max(np.stack(self._obs_buffer), axis=0)
 
         return max_frame, total_reward, done, info
@@ -134,6 +142,10 @@ class ClippedRewardsWrapper(gym.Wrapper):
         return obs, np.sign(reward), done, info
 
 def wrap_deepmind_ram(env):
+    """
+    do everything in wrap_deepmind except processing state as using
+    ram version of simulator
+    """
     env = EpisodicLifeEnv(env)
     env = NoopResetEnv(env, noop_max=30)
     env = MaxAndSkipEnv(env, skip=4)
@@ -148,15 +160,29 @@ def wrap_deepmind(env):
     """
     # enforce frame skipping is disabled in environment
     assert 'NoFrameskip' in env.spec.id
-    # TODO: what is this?
+
+    # TODO: not completely sure about this one
+    # this treats each `life` lost in a game as an episode,
+    # but resets simulator only when the game is over
     env = EpisodicLifeEnv(env)
+
+    # used to prevent start from same state, this runs the simulator
+    # some initial steps before we get access to it
     env = NoopResetEnv(env, noop_max=30)
+
+    # this returns a single frame from `n` frames. here set to 4.
+    # so we get 1 out of 4 frames as obs
+    ## TODO: why getting maxpool of last 2 from 4 frames?
     env = MaxAndSkipEnv(env, skip=4)
 
+    # some games don't start until agent takes an action
+    # take an action if this is true
     if 'FIRE' in env.unwrapped.get_action_meanings():
         env = FireResetEnv(env)
+
     # seems to resize frame
     env = ProcessFrame84(env)
-    # rewards are just +1, 0 and -1
+
+    # rewards are clipped to just +1, 0 and -1 using np.sign()
     env = ClippedRewardsWrapper(env)
     return env

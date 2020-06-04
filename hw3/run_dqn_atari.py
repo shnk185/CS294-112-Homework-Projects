@@ -21,7 +21,8 @@ def atari_model(img_in, num_actions, scope, reuse=False):
     i.e. we get q(s,a1), q(s,a2) .. q(s,an) (q values of all possible actions
     from current state)
 
-    img_in: image vector TODO: format?
+    img_in: image vector [bs, h, w, c * hist_len],
+            normalized from [0 - 255] -> [0, 1] before feeding in (as floats)
     num_actions: number of actions
     scope: scope to use for defining this network
     reuse: whether to reuse variables
@@ -68,10 +69,10 @@ def atari_learn(env,
     """
     env: gym environment with wrapper
     session: tensorflow session
-    num_timesteps: TODO: what is this? default: 2e8 (200 million)
+    num_timesteps: number of total timesteps default: 2e8 (200 million)
     """
     # This is just a rough estimate
-    # TODO: what is this? (50 million)
+    # it makes an assumption that no of iterations will be 4 times less than ts
     num_iterations = float(num_timesteps) / 4.0
 
     # a multiplier for the learning rate schedule
@@ -132,7 +133,7 @@ def atari_learn(env,
         grad_norm_clipping=10,
         double_q=True
     )
-    # close then env
+    # close env
     env.close()
 
 def get_available_gpus():
@@ -146,6 +147,8 @@ def get_available_gpus():
 def set_global_seeds(i):
     """
     set seeds for tf, numpy and python random module
+
+    i: seed to use
     """
     try:
         import tensorflow as tf
@@ -167,6 +170,7 @@ def get_session():
     tf_config = tf.ConfigProto(
         inter_op_parallelism_threads=1,
         intra_op_parallelism_threads=1)
+    # tf_config.gpu_options.allow_growth = True # may need if using GPU
     session = tf.Session(config=tf_config)
     print("AVAILABLE GPUS: ", get_available_gpus())
     return session
@@ -186,6 +190,7 @@ def get_env(task, seed):
     env.seed(seed)
 
     # sets the export directory
+    # agent's gameplay videos and video attributes are stored in this dir
     expt_dir = '/tmp/hw3_vid_dir2/'
 
     # create a wrapper monitor logging to above directory

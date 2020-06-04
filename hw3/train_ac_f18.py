@@ -382,7 +382,7 @@ class Agent(object):
                                 self.sy_ob_no,
                                 1,
                                 "nn_critic",
-                                n_layers=self.n_layers,
+                                n_layers=self.n_layers+1,
                                 size=self.size))
 
         self.sy_target_n = tf.placeholder(shape=[None], name="critic_target", dtype=tf.float32)
@@ -390,7 +390,7 @@ class Agent(object):
                                                         self.sy_target_n,
                                                         self.critic_prediction)
         self.critic_update_op = tf.train.AdamOptimizer(
-                                                        self.learning_rate/2
+                                                        self.learning_rate/40
                                                         ).minimize(
                                                         self.critic_loss)
 
@@ -554,7 +554,7 @@ class Agent(object):
 
         if self.normalize_advantages:
             #raise NotImplementedError
-            adv_n = adv_n = match_distribution(adv_n) # YOUR_HW2 CODE_HERE
+            adv_n = match_distribution(adv_n) # YOUR_HW2 CODE_HERE
         return adv_n
 
     def update_critic(self, ob_no, next_ob_no, re_n, terminal_n):

@@ -67,6 +67,8 @@ class QLearner(object):
 
         here: LinearSchedule class from dqn_utils.py
         default: Go from 1.0 to 0.1 in 1 million timesteps
+        note: a different schedule is used than default, fed in from
+              run_dqn_atari.atari_learn
     stopping_criterion: (env, t) -> bool
         should return true when it's ok for the RL algorithm to stop.
         takes in env and the number of steps executed so far.
@@ -86,23 +88,26 @@ class QLearner(object):
         default: 0.99
     learning_starts: int
         After how many environment steps to start replaying experiences
-        TODO: what is this?
+
+        To enhance exploration, random actions are taken initially
         default: 50 thousand
     learning_freq: int
         How many steps of environment to take between every experience replay
 
-        TODO: what is this?
+        Take a step on bellman error when total timesteps is a multiple of this
         default: 4
     frame_history_len: int
         How many past frames to include as input to the model.
 
-        TODO: how does this work?
+        This is enabled by the replay buffer.encode_recent_observation defined
+        in dqn_utils.py
         default: 4
     target_update_freq: int
         How many experience replay rounds (not steps!) to perform between
         each update to the target Q network
 
-        TODO: is this n or k
+        Current q net is copied to target when current net updates is a multiple
+        of this number
         default: 10 thousand
     grad_norm_clipping: float or None
         If not None gradients' norms are clipped to this value.
@@ -133,8 +138,7 @@ class QLearner(object):
     self.learning_starts = learning_starts
     self.stopping_criterion = stopping_criterion
 
-    # save gym environment (with wrapper), tf.Session() and exploration linear
-    # schedule
+    # save gym environment (with wrapper), tf.Session() and exploration schedule
     self.env = env
     self.session = session
     self.exploration = exploration
@@ -224,65 +228,68 @@ class QLearner(object):
     # YOUR CODE HERE
 
     # define current and target q net
-    # TODO: we should feed in the next observation?
-    # TODO: Is reuse = True so that we can use both placeholders with same convnet?
     # both will give q values of all actions when in obs s'
     q_curr = q_func(obs_tp1_float, num_actions=self.num_actions, scope=
                     "q_curr", reuse=False)
-    if double_q:
-      q_tgt = q_func(obs_tp1_float, num_actions=self.num_actions, scope=
+    q_tgt = q_func(obs_tp1_float, num_actions=self.num_actions, scope=
                     "q_tgt", reuse=False)
 
     # TODO: is action corresponding to next obs? Q(s', a') is needed.
     # No, I think I need to take the max, but what about dqn?
     if double_q:
+      # note: double dqn uses current q net for action selection
+      # and target net for retrieving the q value
+      # https://arxiv.org/abs/1509.06461
+
       # get the max action index by current q net
-      _, ac_next = tf.nn.top_k(q_curr, k=1)
+      _, ac_next = tf.nn.top_k(q_curr, k=1) #(bs, 1)
 
       # convert indices to row vector
-      ac_next = tf.squeeze(tf.transpose(ac_next), axis=0)
+      ac_next = tf.squeeze(tf.transpose(ac_next), axis=0) #(bs, )
 
       # get one hot encoding of ac_next and then use this mask to
       # get q values from target net
-      one_hot = tf.one_hot(ac_next, depth=self.num_actions)
+      one_hot = tf.one_hot(ac_next, depth=self.num_actions) #(bs, ac_dim)
       q_vals_next = tf.boolean_mask(q_tgt, one_hot) #(bs, )
 
     else:
-      # get the max value given by q_curr
-      q_vals_next, _ = tf.nn.top_k(q_curr, k=1)
+      # note: vanilla dqn uses only the target net in both action selection
+      # and retrieving the q value
+      # https://arxiv.org/abs/1312.5602
+
+      # get the max value given by q_tgt
+      q_vals_next, _ = tf.nn.top_k(q_tgt, k=1)
 
       # convert q values to 1d vector
       q_vals_next = tf.squeeze(tf.transpose(q_vals_next), axis=0)
 
     # uncomment for debugging
-    # TODO: is this accounting for last state?
     #self.q_vals_next = q_vals_next
 
     # compute the target value as reward + discount * next_q
     # apply boolean mask to q_vals_next by multiplying with done_mask_ph
-    # TODO: (potential bug) is masking correct? (I think I am masking invert)
+    # multiply by 1 - mask as mask has 1 for terminal obs (which are not needed)
     targets = self.rew_t_ph + (gamma * (q_vals_next * (1-self.done_mask_ph)))
 
-    # TODO: (Potential bug) gradient can flow through this also!
-    # TODO: maybe this will work
     # TODO: as q_func_vars is fed in minimize and clip in train_fn, is this
-    # unnecessary?
+    # unnecessary? did this as cannot allow gradient to flow through target
     targets = tf.stop_gradient(targets)
 
-    # note: using same scope and reuse true to use same convnet
+    # note: using same scope and reuse true to use same convnet as q_curr
     # feed in current obs to get q values for all actions possible
     q_curr_pred = q_func(obs_t_float, num_actions=self.num_actions, scope=
                     "q_curr", reuse=True)
     self.q_curr_pred = q_curr_pred # expose to self.step()
 
-    # get q values for actions selected only # assuming act_t_ph dims (bs, )
+    # get q values for actions selected only (accc to buffer)
+    # assuming act_t_ph dims (bs, )
     one_hot_pred = tf.one_hot(self.act_t_ph, depth=self.num_actions)
     predictions = tf.boolean_mask(q_curr_pred, one_hot_pred) #(bs, )
 
     # get the scalar total error
-    # TODO: use the mean or sum here?
-    # as we want to find `total` bellman error, this must be sum
-    self.total_error = tf.reduce_sum(huber_loss(predictions-targets))
+    # can use either sum or mean here, results in same update
+    # note: no need to do abs here as it is done in defined huber loss func
+    self.total_error = tf.reduce_mean(huber_loss(predictions-targets))
 
     # get collection of variables defined in scope q_curr and q_tgt
     q_func_vars = tf.get_collection(tf.GraphKeys.GLOBAL_VARIABLES,
@@ -308,13 +315,14 @@ class QLearner(object):
     # this array holds the assign operations for all target net variables to
     # `copy` value of current net variables
     # note: non uniform lag (no averaging)
+    # note2: there is available dqn_utils.compute_exponential_averages that can
+    # be used for polyak averaging (skipped this as no decay rate given to use)
     update_target_fn = []
 
     # sort both target net and current q net variables by their name and zip them
     for var, var_target in zip(sorted(q_func_vars,        key=lambda v: v.name),
                                sorted(target_q_func_vars, key=lambda v: v.name)):
-        # assign current q net variable to target net variable
-        # and append this operation? to update target
+        # append assign ops from current q net variable to target net variable
         update_target_fn.append(var_target.assign(var))
 
     # create a single op to update the target net by grouping all variable
@@ -330,13 +338,14 @@ class QLearner(object):
     ###############
     # RUN ENV     #
     ###############
-    # whether q learning net has been initialized (first 50k tf it is not used)
+    # whether q learning net has been initialized (first 50k it is not used)
     self.model_initialized = False
 
     # number of param updates to current q net
     self.num_param_updates = 0
 
-    # TODO: what is this?
+    # mean episode reward is mean reward from last 100 episodes
+    # best mean episode reward is the best mean obtained till now
     self.mean_episode_reward      = -float('nan')
     self.best_mean_episode_reward = -float('inf')
 
@@ -345,7 +354,7 @@ class QLearner(object):
     # to log progress periodically
     self.log_every_n_steps = 10000
 
-    # hold start time TODO: of what?
+    # hold start time to print time when logging progress
     self.start_time = None
     # used to record total number of timesteps that have passed
     self.t = 0
@@ -419,6 +428,7 @@ class QLearner(object):
     # act randomly if model is not initialized or exploring, else act greedily
     if explore or not(self.model_initialized):
       # get a random action from [0, self.num_actions)
+      # alternatively just env.sample() can be used
       ac_next = np.random.randint(self.num_actions)
     else:
       # retrieve input for obs, by getting recent mem from replay buffer
@@ -426,6 +436,7 @@ class QLearner(object):
       valid_obs = self.replay_buffer.encode_recent_observation()
 
       # TODO: not sure if this will work
+      # get q values of each action for current obs using current q net
       q_vals = self.session.run(self.q_curr_pred,
                               feed_dict={self.obs_t_ph:[valid_obs]})
 
@@ -435,7 +446,9 @@ class QLearner(object):
       # action is the index of maximum q value
       ac_next = np.argmax(q_vals)
 
+      # uncomment for debugging
       #print(ac_next)
+      
     # take this action in the environment
     obs, rew, done, _ = self.env.step(ac_next)
 
@@ -570,6 +583,24 @@ class QLearner(object):
 
       with open(self.rew_file, 'wb') as f:
         pickle.dump(episode_rewards, f, pickle.HIGHEST_PROTOCOL)
+
+      # write out progess to file, tab separated
+      with open('log_'+self.rew_file[:2]+'.txt', 'a') as f:
+        f.write(str(self.t))
+        f.write('\t')
+        f.write(str(self.mean_episode_reward))
+        f.write('\t')
+        f.write(str(self.best_mean_episode_reward))
+        f.write('\t')
+        f.write(str(len(episode_rewards)))
+        f.write('\t')
+        f.write(str(self.exploration.value(self.t)))
+        f.write('\t')
+        f.write(str(self.optimizer_spec.lr_schedule.value(self.t)))
+        f.write('\t')
+        f.write(str((time.time() - self.start_time) / 60.))
+        f.write('\n')
+
 
 def learn(*args, **kwargs):
   # Create a Qlearner object by supplying args and kwargs,
