@@ -382,7 +382,7 @@ class Agent(object):
                                 self.sy_ob_no,
                                 1,
                                 "nn_critic",
-                                n_layers=self.n_layers+1,
+                                n_layers=self.n_layers,
                                 size=self.size))
 
         self.sy_target_n = tf.placeholder(shape=[None], name="critic_target", dtype=tf.float32)
@@ -390,7 +390,7 @@ class Agent(object):
                                                         self.sy_target_n,
                                                         self.critic_prediction)
         self.critic_update_op = tf.train.AdamOptimizer(
-                                                        self.learning_rate/40
+                                                        self.learning_rate
                                                         ).minimize(
                                                         self.critic_loss)
 
@@ -600,12 +600,6 @@ class Agent(object):
                 # value estimates (masked by terminal_n)
                 target = re_n + (self.gamma * (value_next * (1-terminal_n)))
 
-            # get state value estimates of current observations
-            # TODO: (potential bug) Need not compute separately, feed in obs now instead
-            #value_now = self.sess.run(self.critic_prediction,
-            #                            feed_dict={self.sy_ob_no:ob_no})
-
-
             # take a gradient step using latest predicted value of current state
             # and target estimated periodically
             critic_loss, _ = self.sess.run([self.critic_loss,
@@ -613,8 +607,6 @@ class Agent(object):
                                             feed_dict={
                                             self.sy_target_n:target,
                                             self.sy_ob_no:ob_no})
-
-
 
         #raise NotImplementedError
 
@@ -788,8 +780,6 @@ def train_AC(
 
         # update the critic
         agent.update_critic(ob_no, next_ob_no, re_n, terminal_n)
-
-
 
         # compute advantage
         adv_n = agent.estimate_advantage(ob_no, next_ob_no, re_n, terminal_n)
