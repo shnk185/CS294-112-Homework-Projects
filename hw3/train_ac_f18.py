@@ -485,17 +485,12 @@ class Agent(object):
 
             # If the episode ended, the corresponding terminal value is 1
             # otherwise, it is 0
-            # YOUR CODE HERE
-            terminals.append(1 if done else 0)
-
-            # TODO: (potential bug) Why is there an else statement here?
-            # TODO: why are we terminating one step before, is it to prevent
-            # last_state from occuring in the obs?
             if done or steps > self.max_path_length:
-                #raise NotImplementedError
+                terminals.append(1)
                 break
-            #else:
-            #    raise NotImplementedError
+            else:
+                terminals.append(0)
+
 
         # format of path dict:
         # format obs: [[obs1], ..] for both
