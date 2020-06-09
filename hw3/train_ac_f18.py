@@ -485,12 +485,16 @@ class Agent(object):
 
             # If the episode ended, the corresponding terminal value is 1
             # otherwise, it is 0
-            if done or steps > self.max_path_length:
-                terminals.append(1)
-                break
-            else:
-                terminals.append(0)
+            # YOUR CODE HERE
+            terminals.append(1 if done else 0)
 
+            # terminal only if simulator ends, not if prematurely terminated
+            # by small max_path_length
+            if done or steps > self.max_path_length:
+                #raise NotImplementedError
+                break
+            #else:
+            #    raise NotImplementedError
 
         # format of path dict:
         # format obs: [[obs1], ..] for both
