@@ -12,7 +12,7 @@
 ![Double-Q-learning-mean](../data_dqn/mean_q2.png)
 
 ### Graph of Best mean reward for both vanilla and double dqn
-![Double-Q-learning-best-mean](../data_dqn/best_q2.png)
+![Double-Q-learning-best-mean](../data_dqn/best_mean_q2.png)
 * Default hyperparameters with image based pong were used to find these plot
 * Timesteps 4590000 (4.59e6)
 
