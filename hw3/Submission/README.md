@@ -3,16 +3,16 @@
 ## Part 1 Q learning
 
 ## Question 1 Basic Q learning Performance
-![Basic-Q-learning-performance](../data_dqn/dqn_q1_s.png)
+![Basic-Q-learning-performance](../data_dqn/dqn_q1.png)
 * Default hyperparameters with image based pong were used to find this plot
 * Timesteps 4590000 (4.59e6)
 
 ## Question 2 Double Q learning
 ### Graph of Mean reward for both vanilla and double dqn
-![Double-Q-learning-mean](../data_dqn/mean_q2_s.png)
+![Double-Q-learning-mean](../data_dqn/mean_q2.png)
 
 ### Graph of Best mean reward for both vanilla and double dqn
-![Double-Q-learning-best-mean](../data_dqn/best_q2_s.png)
+![Double-Q-learning-best-mean](../data_dqn/best_q2.png)
 * Default hyperparameters with image based pong were used to find these plot
 * Timesteps 4590000 (4.59e6)
 
@@ -33,13 +33,13 @@ phi' = polyak * (phi')  + (1 - polyak) * (phi)
 * Results are plotted for ram version of pong for 4e6 timesteps.
 
 ### Variation of mean reward with target update frequency when updating using exponential decay moving average
-![Sweep-mean](../data_dqn/sweep/mean_q3_s.png)
+![Sweep-mean](../data_dqn/sweep/mean_q3.png)
 
 ### Variation of best mean reward with target update frequency when updating using exponential decay moving average
-![Sweep-best-mean](../data_dqn/sweep/best_q3_s.png)
+![Sweep-best-mean](../data_dqn/sweep/best_q3.png)
 
 ### Variation of mean reward at end of training with target update frequency when updating using exponential decay moving average
-![Sweep-last-mean](../data_dqn/sweep/polyak_q3_s.png)
+![Sweep-last-mean](../data_dqn/sweep/polyak_q3.png)
 
 ### Extra plot with a different seed (just to verify if result is senstive to seed)
 * Todo
