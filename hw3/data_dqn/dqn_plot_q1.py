@@ -11,6 +11,7 @@ cols2 = ['timestep', 'mean_reward', 'best_mean_reward']
 data_double = pd.read_csv('double.txt', sep='\t', lineterminator='\n', names=cols2)
 
 m = max(len(data_vanilla), len(data_double))
+print(data_vanilla['timestep'][453])
 data_vanilla, data_double = data_vanilla[:m], data_double[:m]
 
 fig, ax = plt.subplots()
