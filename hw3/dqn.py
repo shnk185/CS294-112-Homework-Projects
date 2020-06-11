@@ -34,7 +34,8 @@ class QLearner(object):
     grad_norm_clipping=10,
     rew_file=None,
     double_q=True,
-    lander=False):
+    lander=False,
+    polyak=0.995):
     """Run Deep Q-learning algorithm.
 
     You can specify your own convnet using q_func.
@@ -221,8 +222,10 @@ class QLearner(object):
     # Tip: use huber_loss (from dqn_utils) instead of squared error when defining self.total_error
 
     # create self.total_error, a scalar to minimize
-    # create / get all parameters of q func and target q func TODO: are they defined?
-    # self.total_loss should use huber_loss defined in dqn_utils.py TODO: find out why? instead of mse
+    # create / get all parameters of q func and target q func
+    # self.total_loss should use huber_loss defined in dqn_utils.py
+    # huber loss is used as unlike mse, it does not have a quadratic error when
+    # difference between prediction and target is large
     ######
 
     # YOUR CODE HERE
@@ -234,8 +237,7 @@ class QLearner(object):
     q_tgt = q_func(obs_tp1_float, num_actions=self.num_actions, scope=
                     "q_tgt", reuse=False)
 
-    # TODO: is action corresponding to next obs? Q(s', a') is needed.
-    # No, I think I need to take the max, but what about dqn?
+    # get best state action value for obs s'
     if double_q:
       # note: double dqn uses current q net for action selection
       # and target net for retrieving the q value
@@ -251,6 +253,7 @@ class QLearner(object):
       # get q values from target net
       one_hot = tf.one_hot(ac_next, depth=self.num_actions) #(bs, ac_dim)
       q_vals_next = tf.boolean_mask(q_tgt, one_hot) #(bs, )
+      print('#debug double dqn mode!')
 
     else:
       # note: vanilla dqn uses only the target net in both action selection
@@ -262,6 +265,8 @@ class QLearner(object):
 
       # convert q values to 1d vector
       q_vals_next = tf.squeeze(tf.transpose(q_vals_next), axis=0)
+
+      print('#debug vanilla dqn mode!')
 
     # uncomment for debugging
     #self.q_vals_next = q_vals_next
@@ -285,6 +290,7 @@ class QLearner(object):
     # assuming act_t_ph dims (bs, )
     one_hot_pred = tf.one_hot(self.act_t_ph, depth=self.num_actions)
     predictions = tf.boolean_mask(q_curr_pred, one_hot_pred) #(bs, )
+
 
     # get the scalar total error
     # can use either sum or mean here, results in same update
@@ -320,10 +326,19 @@ class QLearner(object):
     update_target_fn = []
 
     # sort both target net and current q net variables by their name and zip them
+    # Uncomment to use normal replace
+    '''for var, var_target in zip(sorted(q_func_vars,        key=lambda v: v.name),
+                               sorted(target_q_func_vars, key=lambda v: v.name)):
+        # append assign ops from current q net variable to target net variable
+        update_target_fn.append(var_target.assign(var))'''
+
+    self.target_updates = 0
+    # code for polyak averaging (exponential decay moving average)
     for var, var_target in zip(sorted(q_func_vars,        key=lambda v: v.name),
                                sorted(target_q_func_vars, key=lambda v: v.name)):
         # append assign ops from current q net variable to target net variable
-        update_target_fn.append(var_target.assign(var))
+        update_target_fn.append(var_target.assign(polyak * var_target +\
+                                                (1 - polyak) * var))
 
     # create a single op to update the target net by grouping all variable
     # assign operations created earlier in update target fn
@@ -403,7 +418,6 @@ class QLearner(object):
     # if done, use env.reset() to get next obs
     # Don't use self.last_obs directly as input to q value pred net, as we need
     # 4 frame history to compute it.
-    # TODO: didn't get take random actions at start
     ####
 
 
@@ -415,6 +429,8 @@ class QLearner(object):
     # take a step using action to get next obs, reward, and done status
     # save obs, reward, done in replay buffer
     # if done, reset simulator, else save next obs in last obs
+    # random actions are taken at start to fill the buffer and maybe also to
+    # prevent perforamance loss that is impossible to recover from
 
     # save latest observation in buffer, and get it's index
     self.replay_buffer_idx = self.replay_buffer.store_frame(self.last_obs)
@@ -435,7 +451,6 @@ class QLearner(object):
       # note: assumes that current obs is already stored in buffer
       valid_obs = self.replay_buffer.encode_recent_observation()
 
-      # TODO: not sure if this will work
       # get q values of each action for current obs using current q net
       q_vals = self.session.run(self.q_curr_pred,
                               feed_dict={self.obs_t_ph:[valid_obs]})
@@ -448,7 +463,7 @@ class QLearner(object):
 
       # uncomment for debugging
       #print(ac_next)
-      
+
     # take this action in the environment
     obs, rew, done, _ = self.env.step(ac_next)
 
@@ -553,6 +568,7 @@ class QLearner(object):
       # copy current q net to target net periodically
       if self.num_param_updates % self.target_update_freq == 0:
         _ = self.session.run(self.update_target_fn)
+        self.target_updates += 1
 
     # time incremented regardless
     self.t += 1
@@ -576,6 +592,8 @@ class QLearner(object):
       print("learning_rate %f" % self.optimizer_spec.lr_schedule.value(self.t))
       if self.start_time is not None:
         print("running time %f" % ((time.time() - self.start_time) / 60.))
+      print('target updates: ', self.target_updates)
+      print('target update freq: ', self.target_update_freq)
 
       self.start_time = time.time()
 
@@ -599,6 +617,10 @@ class QLearner(object):
         f.write(str(self.optimizer_spec.lr_schedule.value(self.t)))
         f.write('\t')
         f.write(str((time.time() - self.start_time) / 60.))
+        f.write('\t')
+        f.write(str(self.target_updates))
+        f.write('\t')
+        f.write(str(self.target_update_freq))
         f.write('\n')
 
 

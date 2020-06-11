@@ -131,7 +131,8 @@ def atari_learn(env,
         frame_history_len=4,
         target_update_freq=10000,
         grad_norm_clipping=10,
-        double_q=True
+        double_q=True,
+        polyak=0
     )
     # close env
     env.close()
@@ -210,7 +211,9 @@ def main():
 
     # Run training
     # get a random seed and print it
-    seed = random.randint(0, 9999)
+    #seed = random.randint(0, 9999)
+
+    seed = 6932
     print('random seed = %d' % seed)
 
     # get a gym environment with custom wrapper

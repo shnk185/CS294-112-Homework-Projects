@@ -107,6 +107,16 @@ class MaxAndSkipEnv(gym.Wrapper):
         # this performs max pooling on the frames in buffer
         max_frame = np.max(np.stack(self._obs_buffer), axis=0)
 
+        """
+        uncomment to save rgb data for 2 frames to disk
+        np.savetxt('file_r_0.txt', self._obs_buffer[0][:,:,0])
+        np.savetxt('file_r_1.txt', self._obs_buffer[1][:,:,0])
+        np.savetxt('file_g_0.txt', self._obs_buffer[0][:,:,1])
+        np.savetxt('file_g_1.txt', self._obs_buffer[1][:,:,1])
+        np.savetxt('file_b_0.txt', self._obs_buffer[0][:,:,2])
+        np.savetxt('file_b_1.txt', self._obs_buffer[1][:,:,2])
+        """
+
         return max_frame, total_reward, done, info
 
     def _reset(self):

@@ -48,12 +48,16 @@ def atari_learn(env,
     def stopping_criterion(env, t):
         # notice that here t is the number of steps of the wrapped env,
         # which is different from the number of steps in the underlying env
-        return get_wrapper_by_name(env, "Monitor").get_total_steps() >= num_timesteps
+        #print('#debug t: ', t)
+        #print('#debug num_timesteps: ', num_timesteps)
+        #print('#curr: ', get_wrapper_by_name(env, "Monitor").get_total_steps())
+        #return get_wrapper_by_name(env, "Monitor").get_total_steps() >= num_timesteps
+        return t >= num_timesteps
 
     exploration_schedule = PiecewiseSchedule(
         [
             (0, 0.2),
-            (1e6, 0.1),
+            (1e5, 0.1),
             (num_iterations / 2, 0.01),
         ], outside_value=0.01
     )
@@ -72,7 +76,9 @@ def atari_learn(env,
         learning_freq=4,
         frame_history_len=1,
         target_update_freq=10000,
-        grad_norm_clipping=10
+        grad_norm_clipping=10,
+        double_q=True,
+        polyak=0
     )
     env.close()
 
@@ -114,10 +120,10 @@ def get_env(seed):
 
 def main():
     # Run training
-    seed = 0 # Use a seed of zero (you may want to randomize the seed!)
+    seed = 543 # Use a seed of zero (you may want to randomize the seed!)
     env = get_env(seed)
     session = get_session()
-    atari_learn(env, session, num_timesteps=int(4e7))
+    atari_learn(env, session, num_timesteps=int(4e6))
 
 if __name__ == "__main__":
     main()

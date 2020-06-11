@@ -91,9 +91,10 @@ class PiecewiseSchedule(object):
         """
         # get the timesteps, (these define the intervals of interpolation)
         idxes = [e[0] for e in endpoints]
+        print('#debug endpoints:', endpoints)
 
         # assert that the timesteps supplied are in increasing order
-        # otherwise TODO: why will it fail?
+        # need this in sorted order to make sure things decrease with time
         assert idxes == sorted(idxes)
 
         # save the interpolation type to use
@@ -203,7 +204,7 @@ def initialize_interdependent_variables(session, vars_list, feed_dict):
     """Initialize a list of variables one at a time, which is useful if
     initialization of some variables depends on initialization of the others.
 
-    vars_list: variables TODO: what is this?
+    vars_list: global variables
     """
     # this is tf.global_variables() when initializing q value networks
     vars_left = vars_list
@@ -214,7 +215,8 @@ def initialize_interdependent_variables(session, vars_list, feed_dict):
         new_vars_left = []
 
         # initialize as many independent variables possible as can be done
-        # TODO: why do we need to feed dict the obs, obs_next?
+        # given the required dimensions of the observations, try to init
+        # as many variables as possible
         for v in vars_left:
             try:
                 # If using an older version of TensorFlow, uncomment the line
@@ -292,7 +294,8 @@ class ReplayBuffer(object):
 
     def can_sample(self, batch_size):
         """Returns true if `batch_size` different transitions can be sampled from the buffer."""
-        # TODO: why +1 ?
+        # TODO: +1 does not seem necessary, though it won't have an effect as
+        # learning start is set to a very high value compared to batch size
         return batch_size + 1 <= self.num_in_buffer
 
     def _encode_sample(self, idxes):
@@ -354,10 +357,15 @@ class ReplayBuffer(object):
         assert self.can_sample(batch_size)
         # pass in a random_func, and batch size to helper,
         # this just gets batch size number of random integers between zero
-        # and num_in_buffer - 2 TODO: why the -2?
+        # and num_in_buffer - 2
+
+        # TODO: -2 does not seem necessary, maybe it is
+        # to: 1. not exceed sampleable points when buffer is full (but -1 is needed)
+        # 2. not get the just stored observation
         idxes = sample_n_unique(lambda: random.randint(0, self.num_in_buffer - 2), batch_size)
 
-        # TODO: what is this?
+        # gets data such that it contains history length number of frames for
+        # each index
         return self._encode_sample(idxes)
 
     def encode_recent_observation(self):
@@ -372,7 +380,7 @@ class ReplayBuffer(object):
         """
         # enforce that there are non zero frames in buffer
         assert self.num_in_buffer > 0
-        # TODO: what is this?
+        # retrieves hist len number of frames for index
         # feed in index of last frame stored and mod by size
         return self._encode_observation((self.next_idx - 1) % self.size)
 
