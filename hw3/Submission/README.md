@@ -3,16 +3,16 @@
 ## Part 1 Q learning
 
 ## Question 1 Basic Q learning Performance
-![Basic-Q-learning-performance](../data_dqn/dqn_q1.png)
+![Basic-Q-learning-performance](../data_dqn/dqn_q1_s.png)
 * Default hyperparameters with image based pong were used to find this plot
 * Timesteps 4590000 (4.59e6)
 
 ## Question 2 Double Q learning
 ### Graph of Mean reward for both vanilla and double dqn
-![Double-Q-learning-mean](../data_dqn/mean_q2.png)
+![Double-Q-learning-mean](../data_dqn/mean_q2_s.png)
 
 ### Graph of Best mean reward for both vanilla and double dqn
-![Double-Q-learning-best-mean](../data_dqn/best_mean_q2.png)
+![Double-Q-learning-best-mean](../data_dqn/best_q2_s.png)
 * Default hyperparameters with image based pong were used to find these plot
 * Timesteps 4590000 (4.59e6)
 
@@ -33,16 +33,16 @@ phi' = polyak * (phi')  + (1 - polyak) * (phi)
 * Results are plotted for ram version of pong for 4e6 timesteps.
 
 ### Variation of mean reward with target update frequency when updating using exponential decay moving average
-![Sweep-mean](../data_dqn/sweep/mean_q3.png)
+![Sweep-mean](../data_dqn/sweep/mean_q3_s.png)
 
 ### Variation of best mean reward with target update frequency when updating using exponential decay moving average
-![Sweep-best-mean](../data_dqn/sweep/best_q3.png)
+![Sweep-best-mean](../data_dqn/sweep/best_q3_s.png)
 
 ### Variation of mean reward at end of training with target update frequency when updating using exponential decay moving average
-![Sweep-last-mean](../data_dqn/sweep/polyak_q3.png)
+![Sweep-last-mean](../data_dqn/sweep/polyak_q3_s.png)
 
-### Extra plot with a different seed (just to verify if result is senstive to seed)
-* Todo
+### Extra plot with a different seed (just to verify if result is sensitive to seed)
+![extra-plot](../data_dqn/sweep/extra.png)
 
 ### Why chose this hyperparameter?
 * By default target is updated every 10k steps of current q net update, 
@@ -50,7 +50,7 @@ phi' = polyak * (phi')  + (1 - polyak) * (phi)
 * More updates are possible if a high damping is used (higher value of polyak), this results in getting better target values faster rather than waiting 10k timesteps to get a full replacement. In principle, this should speed up learning.
 
 ### Result discussion
-* It can be seen that setting target update frequency to 25 (update target for every 25 updates of current q net) seems to give the best perormance (both mean and best mean)
+* It can be seen that setting target update frequency to 25 (update target for every 25 updates of current q net) seems to give the best performance (both mean and best mean)
 * Naive updation at same frequency leads to substantial decrease in performance, i.e. damping is essential for a higher update frequency.
 * There is a tradeoff between stability of training and how frequently targets are updated, as can be seen from the third plot.
 * All experiments in part 1 used fixed seed: 6932.
