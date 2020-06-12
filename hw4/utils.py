@@ -72,7 +72,9 @@ class Dataset(object):
             assert len(self._actions[-1]) == len(np.ravel(action))
             assert len(self._next_states[-1]) == len(np.ravel(next_state))
 
-        # convert state, action and next state to 1-d and append to dataset
+        # convert state, action and next state to 1-d and append this
+        # 1-d list to dataset as an element to dataset (because these can be
+        # multi-dimensional, ie [[state_1], [state_2], ..])
         self._states.append(np.ravel(state))
         self._actions.append(np.ravel(action))
         self._next_states.append(np.ravel(next_state))
@@ -133,21 +135,32 @@ class Dataset(object):
         """
         Iterate once through all (s, a, r, s') in batches in a random order
         """
+        # get all indices that are not the last state in their respective
+        # trajectories ([0] is used as np.nonzero by default gets nonzero
+        # indices for all dimensions, but done is a 1-d array)
         all_indices = np.nonzero(np.logical_not(self._dones))[0]
+
+        # shuffle indices
         np.random.shuffle(all_indices)
 
+        # convert states, actions, next_states, rewards and done status stored
+        # in dataset to numpy arrays
         states = np.asarray(self._states)
         actions = np.asarray(self._actions)
         next_states = np.asarray(self._next_states)
         rewards = np.asarray(self._rewards)
         dones = np.asarray(self._dones)
 
+        # iterate from zero till len(all_indices)-1
         i = 0
         while i < len(all_indices):
+            # slice inidices from i to i+batch size
             indices = all_indices[i:i+batch_size]
 
+            # return this 'batch'
             yield states[indices], actions[indices], next_states[indices], rewards[indices], dones[indices]
 
+            # increment i by batch size
             i += batch_size
 
     ###############
@@ -184,6 +197,10 @@ def build_mlp(input_layer,
               output_activation=None,
               reuse=False):
     layer = input_layer
+
+    # fix compatibility with tf 1.13x
+    reuse = tf.AUTO_REUSE if reuse == True else None
+
     with tf.variable_scope(scope, reuse=reuse):
         for _ in range(n_layers):
             layer = tf.layers.dense(layer, hidden_dim, activation=activation)

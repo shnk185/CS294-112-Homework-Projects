@@ -62,11 +62,25 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        raise NotImplementedError
+        # raise NotImplementedError
+
+        # define placeholder for state and action, with their respective
+        # second dimension as supplied
+        state_ph = tf.placeholder(shape=[None, self._state_dim],
+                                name='state_ph',
+                                dtype=tf.float32)
+        action_ph = tf.placeholder(shape=[None, self._action_dim],
+                                name='action_ph',
+                                dtype=tf.float32)
+
+        # define placeholder for next state
+        next_state_ph = tf.placeholder(shape=[None, self._state_dim],
+                                        name= 'next_state_ph',
+                                        dtype=tf.float32)
 
         return state_ph, action_ph, next_state_ph
 
-    def _dynamics_func(self, state, action, reuse):
+    def _dynamics_func(self, state_ph, action_ph):
         """
             Takes as input a state and action, and predicts the next state
 
@@ -86,7 +100,33 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        raise NotImplementedError
+        # raise NotImplementedError
+
+        # operations to normalize the states and actions
+        normalized_states = utils.normalize(state_ph, self._init_dataset.state_mean,
+                                            self._init_dataset.state_std)
+        normalized_actions = utils.normalize(action_ph, self._init_dataset.action_mean,
+                                            self._init_dataset.action_std)
+
+        # operation to concatenate normalized state and actions, along axis 1
+        normalized_state_actions = tf.concat([normalized_states,
+                                            normalized_actions], axis=1)
+
+        # get the normalized predicted difference between current state and
+        # next state by building a nn with normalized state action as input
+        normalized_pred_difference = utils.build_mlp(normalized_state_actions,
+                                                    self._state_dim,
+                                                    'dynamics_delta_model',
+                                                    self._nn_layers,
+                                                    reuse=True)
+
+        # unnormalize the output of nn to get delta
+        unnormalize_pred_difference = utils.unnormalize(normalized_pred_difference,
+                                                        self._init_dataset.delta_state_mean,
+                                                        self._init_dataset.delta_state_std)
+
+        # add unnormalized pred difference to the states to get next state preds
+        next_state_pred = state_ph + unnormalize_pred_difference
 
         return next_state_pred
 
@@ -110,7 +150,26 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        raise NotImplementedError
+        #raise NotImplementedError
+
+        # operations for actual state difference and predicted state difference
+        actual_diff = next_state_ph - state_ph
+        pred_diff = next_state_pred - state_ph
+
+        # operations to normalize both actual diff and pred diff
+        normalized_actual_diff = utils.normalize(actual_diff,
+                                                self._init_dataset.delta_state_mean,
+                                                self._init_dataset.delta_state_std)
+        normalized_pred_diff = utils.normalize(pred_diff,
+                                                self._init_dataset.delta_state_mean,
+                                                self._init_dataset.delta_state_std)
+
+        # loss is mse between normalized actual and predicted diff
+        loss = tf.losses.mean_squared_error(normalized_actual_diff,
+                                        normalized_pred_diff)
+
+        # define optimizer to minimize this loss (note: this is the train_fn)
+        optimizer = tf.train.AdamOptimizer(self._learning_rate).minimize(loss)
 
         return loss, optimizer
 
@@ -143,7 +202,31 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 2
         ### YOUR CODE HERE
-        raise NotImplementedError
+        #raise NotImplementedError
+        state_ph = tf.matmul(tf.ones([self._num_random_action_selection, 1]), state_ph)
+
+        cost = tf.zeros([self._num_random_action_selection,], dtype=tf.float32)
+
+        random_action_sequences = tf.random.uniform(shape=[self._num_random_action_selection,
+                                                    self._horizon,
+                                                    self._action_dim],
+                                                    minval=self._action_space_low,
+                                                    maxval=self._action_space_high)
+        cur_state = state_ph
+        for unroll in range(self._horizon):
+            next_state_pred = self._dynamics_func(cur_state,
+                                                random_action_sequences[:, unroll, :])
+
+            cost -= self._cost_fn(cur_state,
+                                random_action_sequences[:, unroll, :],
+                                 next_state_pred)
+
+
+            cur_state = next_state_pred
+
+        min_cost, min_index = tf.nn.top_k(cost,k=1)
+
+        best_action = random_action_sequences[min_index[0]][0]
 
         return best_action
 
@@ -158,10 +241,22 @@ class ModelBasedPolicy(object):
 
         ### PROBLEM 1
         ### YOUR CODE HERE
-        raise NotImplementedError
+
+        # get state, action and next state placeholders
+        state_ph, action_ph, next_state_ph = self._setup_placeholders()
+
+        # operation for next state predictions
+        next_state_pred = self._dynamics_func(state_ph, action_ph)
+
+        loss, optimizer = self._setup_training(state_ph,
+                                        next_state_ph,
+                                        next_state_pred)
+
+        #raise NotImplementedError
+
         ### PROBLEM 2
         ### YOUR CODE HERE
-        best_action = None
+        best_action = self._setup_action_selection(state_ph)
 
         # initialize all global variables
         sess.run(tf.global_variables_initializer())
@@ -178,7 +273,10 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        raise NotImplementedError
+        #raise NotImplementedError
+        _, loss = self._sess.run([self._optimizer, self._loss], feed_dict={self._state_ph:states,
+                                                    self._action_ph:actions,
+                                                    self._next_state_ph:next_states})
 
         return loss
 
@@ -197,7 +295,13 @@ class ModelBasedPolicy(object):
 
         ### PROBLEM 1
         ### YOUR CODE HERE
-        raise NotImplementedError
+        #raise NotImplementedError
+        # get next state pred by feeding in current state and action
+        next_state_pred = self._sess.run(self._next_state_pred, feed_dict={
+                                                                self._state_ph:[state],
+                                                                self._action_ph:[action]})
+        # remove batch dim form next state
+        next_state_pred = next_state_pred[0]
 
         assert np.shape(next_state_pred) == (self._state_dim,)
         return next_state_pred
@@ -213,7 +317,9 @@ class ModelBasedPolicy(object):
 
         ### PROBLEM 2
         ### YOUR CODE HERE
-        raise NotImplementedError
+        #raise NotImplementedError
+        best_action = self._sess.run(self._best_action, feed_dict={
+                                                                self._state_ph:[state]})
 
         assert np.shape(best_action) == (self._action_dim,)
         return best_action

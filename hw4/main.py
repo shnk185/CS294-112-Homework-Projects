@@ -2,6 +2,7 @@ import os
 import argparse
 import time
 
+# TODO: why import custom env?
 from half_cheetah_env import HalfCheetahEnv
 from logger import logger
 from model_based_rl import ModelBasedRL
@@ -45,6 +46,8 @@ logger.setup(exp_name, os.path.join(exp_dir, 'log.txt'), 'debug')
 env = {
     'HalfCheetah': HalfCheetahEnv()
 }[args.env]
+
+# note: seeds are not fixed for anything!, expect results to vary.
 
 # get a ModelBasedRL object by feeding in custom env, render, horizon, sequence
 # count, and no of neural network layers

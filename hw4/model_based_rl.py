@@ -141,8 +141,18 @@ class ModelBasedRL(object):
         losses = []
         ### PROBLEM 1
         ### YOUR CODE HERE
-        raise NotImplementedError
+        # Train for self._training_epochs
+        for iter in range(self._training_epochs):
+            # go over dataset randomly with batches of size supplied
+            for (states, actions, next_states, _, _) in dataset.random_iterator(self._training_batch_size):
+                # train for one step of gradient descent on batch,
+                # and append the loss
+                loss = self._policy.train_step(states, actions, next_states)
+                losses.append(loss)
 
+        #raise NotImplementedError
+
+        #print(losses)
         logger.record_tabular('TrainingLossStart', losses[0])
         logger.record_tabular('TrainingLossFinal', losses[-1])
 
@@ -175,7 +185,11 @@ class ModelBasedRL(object):
         logger.info('Training policy....')
         ### PROBLEM 1
         ### YOUR CODE HERE
-        raise NotImplementedError
+
+        ## Train policy using initial dataset to learn dynamics
+        self._train_policy(self._random_dataset)
+
+        #raise NotImplementedError
 
         # TODO: what is this?
         logger.info('Evaluating predictions...')
@@ -189,7 +203,16 @@ class ModelBasedRL(object):
 
             ### PROBLEM 1
             ### YOUR CODE HERE
-            raise NotImplementedError
+            #print('#debug states: ', states)
+            #print('#debug states.shape: ', states.shape)
+            #raise NotImplementedError
+            cur_state = states[0]
+            for ac in actions:
+                # append the next state prediction to pred states
+                pred_states.append(self._policy.predict(cur_state, ac))
+
+                # set current state to predicted next state
+                cur_state = pred_states[-1]
 
             # convert list to numpy arrays
             # TODO: conversion for states may not be needed, already a np array
@@ -227,13 +250,16 @@ class ModelBasedRL(object):
         logger.info('Training policy....')
         ### PROBLEM 2
         ### YOUR CODE HERE
-        raise NotImplementedError
+        #raise NotImplementedError
+        ## Train policy using initial dataset to learn dynamics
+        self._train_policy(self._random_dataset)
 
         # TODO: what is this?
         logger.info('Evaluating policy...')
         ### PROBLEM 2
         ### YOUR CODE HERE
-        raise NotImplementedError
+        #raise NotImplementedError
+        eval_dataset = self._gather_rollouts(self._policy, 10)
 
         # TODO: what is this?
         logger.info('Trained policy')
@@ -253,7 +279,7 @@ class ModelBasedRL(object):
         logger.record_tabular('Itr', itr)
         self._log(dataset)
 
-        
+
         for itr in range(self._num_onpolicy_iters + 1):
             logger.info('Iteration {0}'.format(itr))
             logger.record_tabular('Itr', itr)
