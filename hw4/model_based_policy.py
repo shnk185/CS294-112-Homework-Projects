@@ -5,6 +5,13 @@ import utils
 
 
 class ModelBasedPolicy(object):
+    """
+    This is a policy class that has it's own dynamics model,
+    facilities to train that model provided data,
+    predicting best action for provided state by picking the best random
+    sequence of actions according to how well it performs in it's model
+    (model predictive control)
+    """
 
     def __init__(self,
                  env,
@@ -13,8 +20,14 @@ class ModelBasedPolicy(object):
                  num_random_action_selection=4096,
                  nn_layers=1):
         """
+        Saves a reference to cost function of gym environment,
+        action and state dimensions, range of actions,
+        initial dataset, horizon and number of random sequences for mpc.
+        hyperparameters of nn, and placeholders, tensorflow operations
+        related to graph
+
         env: gym env to use
-        init_dataset: initial datset collected using some random policy
+        init_dataset: initial dataset collected using some random policy
         horizon: horizon length for planning via mpc
         num_random_action_selection: length of random sequence to evaluate with
                                     model
@@ -80,7 +93,7 @@ class ModelBasedPolicy(object):
 
         return state_ph, action_ph, next_state_ph
 
-    def _dynamics_func(self, state_ph, action_ph):
+    def _dynamics_func(self, state_ph, action_ph, reuse):
         """
             Takes as input a state and action, and predicts the next state
 
@@ -96,13 +109,20 @@ class ModelBasedPolicy(object):
                     is the normalized predicted difference between the next state and the current state
                 (d) Unnormalize the delta state prediction, and add it to the current state in order to produce
                     the predicted next state
+            Args:
+            state_ph: state placeholder
+            action_ph: action placeholder
+            reuse: whether to declare a new neural net for dynamics, or just
+                    use an already defined one. set as needed.
 
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
         # raise NotImplementedError
 
-        # operations to normalize the states and actions
+        # operations to normalize the states and actions,
+        # using the statistics of initial dataset
+        # critical: at evaluation also, this uses same mean, std as is necessary
         normalized_states = utils.normalize(state_ph, self._init_dataset.state_mean,
                                             self._init_dataset.state_std)
         normalized_actions = utils.normalize(action_ph, self._init_dataset.action_mean,
@@ -118,9 +138,10 @@ class ModelBasedPolicy(object):
                                                     self._state_dim,
                                                     'dynamics_delta_model',
                                                     self._nn_layers,
-                                                    reuse=True)
+                                                    reuse=reuse)
 
         # unnormalize the output of nn to get delta
+        # critical: at evaluation also, this uses same mean, std as is necessary
         unnormalize_pred_difference = utils.unnormalize(normalized_pred_difference,
                                                         self._init_dataset.delta_state_mean,
                                                         self._init_dataset.delta_state_std)
@@ -202,31 +223,73 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 2
         ### YOUR CODE HERE
-        #raise NotImplementedError
-        state_ph = tf.matmul(tf.ones([self._num_random_action_selection, 1]), state_ph)
 
+        # duplicate state_ph (assumed to be of dims [1, state_dim]) rows
+        # number of random sequences times.
+        # i.e. get tensor of dims [no of random sequences, state_dim]
+        # note: this allows to do both: unroll all sequences and evaluate
+        # cost at together for all sequences
+        state_ph = tf.matmul(tf.ones([self._num_random_action_selection,1]),
+                                     state_ph)
+
+        # create a 1-d array of zeros to hold the accumulated cost
+        # for each random sequence of actions from current state
+        # stored as [cost_seq1, cost_seq2 ... cost_seqn]
         cost = tf.zeros([self._num_random_action_selection,], dtype=tf.float32)
 
+        # operation to generate provided number of random action sequences,
+        # of length horizon, with these random numbers being within provided env
+        # range. output will be rows having a sequence, and each element in the
+        # row is a 1-d vector corresponding to the action of dims _action_dim
         random_action_sequences = tf.random.uniform(shape=[self._num_random_action_selection,
                                                     self._horizon,
                                                     self._action_dim],
                                                     minval=self._action_space_low,
                                                     maxval=self._action_space_high)
-        cur_state = state_ph
-        for unroll in range(self._horizon):
-            next_state_pred = self._dynamics_func(cur_state,
-                                                random_action_sequences[:, unroll, :])
 
+        # get another reference to state_ph,
+        # note: this is unnecessary but provides clarity to the code
+        cur_state = state_ph
+
+        # perform the unrolling provided horizon number of times,
+        # cost is evaluated these number of timesteps, by rolling forward
+        # using learnt dynamics model
+        # TODO: the code below will add horizon number of operations
+        for unroll in range(self._horizon):
+
+            # get operations to get next states for all the random sequences of
+            # actions, by feeding in the current state, action which is
+            # proposed to take in the current state, and reuse set to true
+            # note: reuse here is true to use same nn as defined in
+            # self._next_state_pred
+            next_state_pred = self._dynamics_func(cur_state,
+                                                random_action_sequences[:, unroll, :],
+                                                reuse=True)
+
+            # get operations to get cost for the current state, action and next
+            # state for all random sequences of actions, by feeding in the
+            # current state, action which is propsed to take in the cureent state,
+            # and next state got by rolling forward learnt dynamics model.
+            # note: cost here is subtracted, so that later taking it's max
+            # gives the best sequence (one with lowest cost)
+            # note2: cost is a 1-d array because cost_fn returns a 1-d array
             cost -= self._cost_fn(cur_state,
                                 random_action_sequences[:, unroll, :],
                                  next_state_pred)
 
-
+            # set current states to be next states predicted by model
+            # for each random sequence of actions
             cur_state = next_state_pred
 
-        min_cost, min_index = tf.nn.top_k(cost,k=1)
+        # taking the max on the cost (1-d array), now gives the best sequence
+        min_cost, min_index = tf.nn.top_k(cost, k=1)
 
-        best_action = random_action_sequences[min_index[0]][0]
+        # min_index should just be a scalar now
+        min_index = tf.squeeze(min_index)
+
+        # go to the sequence suggested by min_index, and then retrieve only
+        # the first action, expected dims: (self._ac_dim, )
+        best_action = random_action_sequences[min_index][0]
 
         return best_action
 
@@ -246,13 +309,13 @@ class ModelBasedPolicy(object):
         state_ph, action_ph, next_state_ph = self._setup_placeholders()
 
         # operation for next state predictions
-        next_state_pred = self._dynamics_func(state_ph, action_ph)
+        next_state_pred = self._dynamics_func(state_ph, action_ph, reuse=False)
 
+        # get the loss and optimizer operations by feeding in the state and
+        # action placeholders along with the next state prediction operation
         loss, optimizer = self._setup_training(state_ph,
                                         next_state_ph,
                                         next_state_pred)
-
-        #raise NotImplementedError
 
         ### PROBLEM 2
         ### YOUR CODE HERE
@@ -260,6 +323,9 @@ class ModelBasedPolicy(object):
 
         # initialize all global variables
         sess.run(tf.global_variables_initializer())
+
+        # Uncomment next line to save graph structure to disk
+        #self.writer = tf.summary.FileWriter('./graphs/', tf.get_default_graph())
 
         return sess, state_ph, action_ph, next_state_ph, \
                 next_state_pred, loss, optimizer, best_action
@@ -300,7 +366,7 @@ class ModelBasedPolicy(object):
         next_state_pred = self._sess.run(self._next_state_pred, feed_dict={
                                                                 self._state_ph:[state],
                                                                 self._action_ph:[action]})
-        # remove batch dim form next state
+        # remove batch dim from next state
         next_state_pred = next_state_pred[0]
 
         assert np.shape(next_state_pred) == (self._state_dim,)

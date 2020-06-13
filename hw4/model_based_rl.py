@@ -52,6 +52,10 @@ class ModelBasedRL(object):
         # save rendering status
         self._render = render
 
+        # save num_init_random_rollouts for get same number of rollouts
+        # to evaluate using trained policy in q2
+        self._num_init_random_rollouts = num_init_random_rollouts
+
         # TODO: what is this?
         logger.info('Gathering random dataset')
 
@@ -138,21 +142,26 @@ class ModelBasedRL(object):
         """
         timeit.start('train policy')
 
+        # hold loss for each gradient 'step'
         losses = []
+
         ### PROBLEM 1
         ### YOUR CODE HERE
+
         # Train for self._training_epochs
         for iter in range(self._training_epochs):
+
             # go over dataset randomly with batches of size supplied
             for (states, actions, next_states, _, _) in dataset.random_iterator(self._training_batch_size):
+
                 # train for one step of gradient descent on batch,
                 # and append the loss
                 loss = self._policy.train_step(states, actions, next_states)
                 losses.append(loss)
 
-        #raise NotImplementedError
+        # Uncomment next line to print final losses array
+        # print(losses)
 
-        #print(losses)
         logger.record_tabular('TrainingLossStart', losses[0])
         logger.record_tabular('TrainingLossFinal', losses[-1])
 
@@ -186,7 +195,7 @@ class ModelBasedRL(object):
         ### PROBLEM 1
         ### YOUR CODE HERE
 
-        ## Train policy using initial dataset to learn dynamics
+        # Train policy using initial dataset to learn dynamics
         self._train_policy(self._random_dataset)
 
         #raise NotImplementedError
@@ -242,26 +251,36 @@ class ModelBasedRL(object):
         """
         Train the model-based policy on a random dataset, and evaluate the performance of the resulting policy
         """
-        # TODO: what is this?
+        # this feeds in random initial data collected during model init,
+        # and logs the statistics, as the rewards are saved in the
+        # dataset object, there is no need to run the random policy again
         logger.info('Random policy')
         self._log(self._random_dataset)
 
         # TODO: what is this?
         logger.info('Training policy....')
+
         ### PROBLEM 2
         ### YOUR CODE HERE
-        #raise NotImplementedError
-        ## Train policy using initial dataset to learn dynamics
-        self._train_policy(self._random_dataset)
+
+        # Using the collected dataset from the random policy, now `train` the
+        # dynamics model. Policy gets better as when we use
+        # self._policy.get_action() it uses mpc on these trained dynamics
+        self._train_policy(dataset)
 
         # TODO: what is this?
         logger.info('Evaluating policy...')
+
         ### PROBLEM 2
         ### YOUR CODE HERE
-        #raise NotImplementedError
-        eval_dataset = self._gather_rollouts(self._policy, 10)
 
-        # TODO: what is this?
+        # get dataset of trajectories produced by running trained
+        # policy in simulator
+        eval_dataset = self._gather_rollouts(self._policy,
+                                            self._num_init_random_rollouts)
+
+        # fed in the dataset collected using trained policy to evaluate
+        # it's performance
         logger.info('Trained policy')
         self._log(eval_dataset)
 
@@ -277,8 +296,10 @@ class ModelBasedRL(object):
         itr = -1
         logger.info('Iteration {0}'.format(itr))
         logger.record_tabular('Itr', itr)
-        self._log(dataset)
 
+        # evaluate random policy by logging statistics of the dataset
+        # collected using it
+        self._log(dataset)
 
         for itr in range(self._num_onpolicy_iters + 1):
             logger.info('Iteration {0}'.format(itr))
@@ -287,16 +308,26 @@ class ModelBasedRL(object):
             ### PROBLEM 3
             ### YOUR CODE HERE
             logger.info('Training policy...')
-            raise NotImplementedError
+            # train dynamics on dataset
+            self._train_policy(dataset)
 
             ### PROBLEM 3
             ### YOUR CODE HERE
             logger.info('Gathering rollouts...')
-            raise NotImplementedError
+
+            # get a new dataset by rolling out policy in simulator
+            # that uses mpc on trained dynamics
+            new_dataset = self._gather_rollouts(self._policy,
+                                                self._num_init_random_rollouts)
 
             ### PROBLEM 3
             ### YOUR CODE HERE
             logger.info('Appending dataset...')
-            raise NotImplementedError
 
+            # append new_dataset to dataset to aggregate data, using this
+            # the dynamics model can learn more about the state distribution
+            # it encounters, improving performance when using mpc on it
+            dataset.append(new_dataset)
+
+            # log dataset stats collected using latest trained dynamics + mpc
             self._log(new_dataset)

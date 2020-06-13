@@ -21,7 +21,8 @@ parser.add_argument('--mpc_horizon', type=int, default=15)
 # number of random action sequences to evaluate while doing mpc
 parser.add_argument('--num_random_action_selection', type=int, default=4096)
 
-# number of layer in nn (used for TODO)
+# number of layer in nn, used in dynamics model, that predicts next state
+# given current state and action
 parser.add_argument('--nn_layers', type=int, default=1)
 args = parser.parse_args()
 

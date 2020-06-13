@@ -31,26 +31,38 @@ class Dataset(object):
 
     @property
     def state_mean(self):
+        """ Stores mean as [mean_dim1, mean_dim2 ... mean_dimn] """
         return np.mean(self._states, axis=0)
 
     @property
     def state_std(self):
+        """ Stores std as [std_dim1, std_dim2 ... std_dimn] """
         return np.std(self._states, axis=0)
 
     @property
     def action_mean(self):
+        """ Stores mean as [mean_dim1, mean_dim2 ... mean_dimn] """
         return np.mean(self._actions, axis=0)
 
     @property
     def action_std(self):
+        """ Stores std as [std_dim1, std_dim2 ... std_dimn] """
         return np.std(self._actions, axis=0)
 
     @property
     def delta_state_mean(self):
+        """
+        Stores mean as [mean_dim1, mean_dim2 ... mean_dimn]
+        where each element is difference between next_state and state
+        """
         return np.mean(np.array(self._next_states) - np.array(self._states), axis=0)
 
     @property
     def delta_state_std(self):
+        """
+        Stores std as [std_dim1, std_dim2 ... std_dimn]
+        where each element is difference between next_state and state
+        """
         return np.std(np.array(self._next_states) - np.array(self._states), axis=0)
 
     ###################
@@ -108,6 +120,8 @@ class Dataset(object):
         Iterate through all the rollouts in the dataset sequentially
         """
         # get index corresponding to start of every rollout except the first one
+        # this happens by first getting index of state in which taking action
+        # led to termination, then incremented by one
         end_indices = np.nonzero(self._dones)[0] + 1
 
         # convert states, actions, next_states, rewards and done status buffers
@@ -168,17 +182,29 @@ class Dataset(object):
     ###############
 
     def log(self):
+        """
+        Logs performance of policies using the dataset that they produce,
+        which s, a, s', r, d saved in this object's buffer
+        """
+        # this is end index of the slice, but start index of all trajectories
+        # except the first
         end_idxs = np.nonzero(self._dones)[0] + 1
 
+        # list to hold sum return for the trajectory
+        # note: the 'sum' is stored, no discounting here
         returns = []
 
         start_idx = 0
         for end_idx in end_idxs:
+            # get all rewards received in a trajectory
             rewards = self._rewards[start_idx:end_idx]
+
+            # append sum of rewards to returns array
             returns.append(np.sum(rewards))
 
             start_idx = end_idx
 
+        # record to file
         logger.record_tabular('ReturnAvg', np.mean(returns))
         logger.record_tabular('ReturnStd', np.std(returns))
         logger.record_tabular('ReturnMin', np.min(returns))
@@ -202,15 +228,26 @@ def build_mlp(input_layer,
     reuse = tf.AUTO_REUSE if reuse == True else None
 
     with tf.variable_scope(scope, reuse=reuse):
+        # add n_layers number of hidden layers with provided activation
         for _ in range(n_layers):
             layer = tf.layers.dense(layer, hidden_dim, activation=activation)
+        # add the output layer to the nn
         layer = tf.layers.dense(layer, output_dim, activation=output_activation)
+
     return layer
 
 def normalize(x, mean, std, eps=1e-8):
+    """
+    normalize an array by subtracting mean and dividing by standard deviation,
+    in context of this program, it is used to return 'operations'.
+    """
     return (x - mean) / (std + eps)
 
 def unnormalize(x, mean, std):
+    """
+    unnormalize an array miltiplying std and adding mean,
+    in context of this program, it is used to return 'operations'.
+    """
     return x * std + mean
 
 ################
@@ -228,5 +265,5 @@ class RandomPolicy(object):
         self._action_space_high = env.action_space.high
 
     def get_action(self, state):
-        # returns a random no between hoghest and lowest values for action space
+        # returns a random no between highest and lowest values for action space
         return np.random.uniform(self._action_space_low, self._action_space_high)
