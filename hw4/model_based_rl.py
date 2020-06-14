@@ -3,7 +3,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 
-from model_based_policy import ModelBasedPolicy
+from model_based_policy import CrossEntropyPolicy
 import utils
 from logger import logger
 from timer import timeit
@@ -69,7 +69,7 @@ class ModelBasedRL(object):
 
         # get a policy by feeding in env, random dataset, planning horizon, and
         # number of random action sequences to consider for mpc
-        self._policy = ModelBasedPolicy(env,
+        self._policy = CrossEntropyPolicy(env,
                                         self._random_dataset,
                                         horizon=mpc_horizon,
                                         num_random_action_selection=num_random_action_selection)
@@ -266,7 +266,7 @@ class ModelBasedRL(object):
         # Using the collected dataset from the random policy, now `train` the
         # dynamics model. Policy gets better as when we use
         # self._policy.get_action() it uses mpc on these trained dynamics
-        self._train_policy(dataset)
+        self._train_policy(self._random_dataset)
 
         # TODO: what is this?
         logger.info('Evaluating policy...')
