@@ -3,11 +3,12 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 
-from model_based_policy import CrossEntropyPolicy
+from model_based_policy import CrossEntropyPolicy, ModelBasedPolicy
 import utils
 from logger import logger
 from timer import timeit
 
+import time
 
 class ModelBasedRL(object):
 
@@ -74,6 +75,8 @@ class ModelBasedRL(object):
                                         horizon=mpc_horizon,
                                         num_random_action_selection=num_random_action_selection)
 
+        print('#debug policy: ', type(self._policy))
+
         # TODO: what is this?
         timeit.reset()
         timeit.start('total')
@@ -95,7 +98,8 @@ class ModelBasedRL(object):
             done = False
             t = 0
 
-
+            print('rollout: ', _)
+            time_rs = time.time()
             while not done:
                 # render the simulator if specified
                 if self._render:
@@ -126,6 +130,7 @@ class ModelBasedRL(object):
                 # set current state to next state and increment timesteps
                 state = next_state
                 t += 1
+            print(time.time()-time_rs)
 
         # return created dataset
         return dataset

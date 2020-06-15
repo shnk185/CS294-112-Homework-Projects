@@ -49,6 +49,8 @@ env = {
 }[args.env]
 
 # note: seeds are not fixed for anything!, expect results to vary.
+env.seed(10)
+
 
 # get a ModelBasedRL object by feeding in custom env, render, horizon, sequence
 # count, and no of neural network layers

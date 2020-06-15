@@ -3,6 +3,10 @@ import numpy as np
 import tensorflow_probability as tfp
 import utils
 
+#np.random.seed(10)
+#tf.set_random_seed(10)
+import time
+
 
 class ModelBasedPolicy(object):
     """
@@ -223,6 +227,7 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 2
         ### YOUR CODE HERE
+        print(state_ph.get_shape())
 
         # duplicate state_ph (assumed to be of dims [1, state_dim]) rows
         # number of random sequences times.
@@ -231,6 +236,7 @@ class ModelBasedPolicy(object):
         # cost at together for all sequences
         state_ph = tf.matmul(tf.ones([self._num_random_action_selection,1]),
                                      state_ph)
+        print(state_ph.get_shape())
 
         # create a 1-d array of zeros to hold the accumulated cost
         # for each random sequence of actions from current state
@@ -267,10 +273,10 @@ class ModelBasedPolicy(object):
                                                 reuse=True)
 
             # DEBUG
-            print(action_selected[0].get_shape())
-            print(cur_state.get_shape())
-            print(next_state_pred.get_shape())
-            
+            #print(random_action_sequences[:, unroll, :].get_shape())
+            #print(cur_state.get_shape())
+            #print(next_state_pred.get_shape())
+
             # get operations to get cost for the current state, action and next
             # state for all random sequences of actions, by feeding in the
             # current state, action which is propsed to take in the cureent state,
@@ -281,6 +287,9 @@ class ModelBasedPolicy(object):
             cost -= self._cost_fn(cur_state,
                                 random_action_sequences[:, unroll, :],
                                  next_state_pred)
+            #print(cost.get_shape())
+
+
 
             # set current states to be next states predicted by model
             # for each random sequence of actions
@@ -391,6 +400,7 @@ class ModelBasedPolicy(object):
         #raise NotImplementedError
         best_action = self._sess.run(self._best_action, feed_dict={
                                                                 self._state_ph:[state]})
+        print(best_action)
 
         assert np.shape(best_action) == (self._action_dim,)
         return best_action
@@ -435,6 +445,8 @@ class CrossEntropyPolicy(object):
         self._action_space_low = env.action_space.low
         self._action_space_high = env.action_space.high
 
+        #print(env.action_space.low)
+
         # save initial dataset
         self._init_dataset = init_dataset
 
@@ -446,16 +458,18 @@ class CrossEntropyPolicy(object):
         self._nn_layers = nn_layers
         self._learning_rate = 1e-3
 
-        self.first_action = 0
+        # parameters for cross entropy method
+        self._alpha = 0.7
+
+        # Number of sample points to evaluate per iteration, and number
+        # of elites to select
+        self._sample_size = 256
+        self._elite_samples = int(0.2 * self._sample_size)
 
         # get placeholders? TODO: what is this?
         # TODO: Implementation pending
         self._sess, self._state_ph, self._action_ph, self._next_state_ph,\
-            self._next_state_pred, self._loss, self._optimizer,\
-            self._pred_action_ent, self._pred_action_ent_vars, \
-            self._get_means, self._get_stds, \
-            self._means_ph, self._stds_ph,\
-            self._change_params, self._params_applied, self._policy_cost, self._initial_action = self._setup_graph()
+            self._next_state_pred, self._loss, self._optimizer, self._best_action = self._setup_graph()
 
     def _setup_placeholders(self):
         """
@@ -591,7 +605,7 @@ class CrossEntropyPolicy(object):
 
         return loss, optimizer
 
-    '''def _setup_action_selection(self, state_ph):
+    def _setup_action_selection(self, state_ph):
         """
             Computes the best action from the current state by using randomly sampled action sequences
             to predict future states, evaluating these predictions according to a cost function,
@@ -620,92 +634,94 @@ class CrossEntropyPolicy(object):
         """
         ### PROBLEM 2
         ### YOUR CODE HERE
-        for random_policy in range(self._num_random_action_selection):
-            cur_state = state_ph
-
-            # assign random to policy
-
-            for unroll in range(self._horizon):
-                action_selected = self._pred_action_ent
-
-                next_state_pred = self._dynamics_func(cur_state,
-                                                    action_selected,
-                                                    reuse=True)
-                cost -= self._cost_fn(cur_state,
-                                    action_selected,
-                                     next_state_pred)
-                cur_state = next_state_pred
-
-
+        print(state_ph.get_shape())
 
         # duplicate state_ph (assumed to be of dims [1, state_dim]) rows
-        # number of random sequences times.
-        # i.e. get tensor of dims [no of random sequences, state_dim]
+        # sample size dimes.
+        # i.e. get tensor of dims [no of samples, state_dim]
         # note: this allows to do both: unroll all sequences and evaluate
         # cost at together for all sequences
-        state_ph = tf.matmul(tf.ones([self._num_random_action_selection,1]),
-                                     state_ph)
+        state_ph = tf.matmul(tf.ones([self._sample_size ,1]), state_ph)
+        print(state_ph.get_shape())
 
-        # create a 1-d array of zeros to hold the accumulated cost
-        # for each random sequence of actions from current state
-        # stored as [cost_seq1, cost_seq2 ... cost_seqn]
-        cost = tf.zeros([self._num_random_action_selection,], dtype=tf.float32)
+        # hold costs of the trajectories
+        cost = tf.zeros([self._sample_size,], dtype=tf.float32)
 
-        # operation to generate provided number of random action sequences,
-        # of length horizon, with these random numbers being within provided env
-        # range. output will be rows having a sequence, and each element in the
-        # row is a 1-d vector corresponding to the action of dims _action_dim
-        random_action_sequences = tf.random.uniform(shape=[self._num_random_action_selection,
-                                                    self._horizon,
-                                                    self._action_dim],
-                                                    minval=self._action_space_low,
-                                                    maxval=self._action_space_high)
+        # mean and std to create gaussian dist from initially,
+        # note: this is a flattened dist, actions are extracted after sampling
+        # and splitting
+        mu = tf.zeros([self._action_dim * self._horizon,], dtype=tf.float32)
+        sigma = tf.ones([self._action_dim * self._horizon,], dtype=tf.float32)
 
-        # get another reference to state_ph,
-        # note: this is unnecessary but provides clarity to the code
-        cur_state = state_ph
+        # run cross entropy method fot total samples / sample size times
+        for ce_iter in range(self._num_random_action_selection  //\
+                            self._sample_size):
 
-        # perform the unrolling provided horizon number of times,
-        # cost is evaluated these number of timesteps, by rolling forward
-        # using learnt dynamics model
-        # TODO: the code below will add horizon number of operations
-        for unroll in range(self._horizon):
+            # create a truncated normal dist, using current mu and sigma,
+            # high and low according to the environment
+            dist = tfp.distributions.TruncatedNormal(mu,
+                                                    sigma,
+                                                    np.tile(self._action_space_low, self._horizon),
+                                                    np.tile(self._action_space_high, self._horizon))
 
-            # get operations to get next states for all the random sequences of
-            # actions, by feeding in the current state, action which is
-            # proposed to take in the current state, and reuse set to true
-            # note: reuse here is true to use same nn as defined in
-            # self._next_state_pred
-            next_state_pred = self._dynamics_func(cur_state,
-                                                random_action_sequences[:, unroll, :],
-                                                reuse=True)
+            #d = dist.sample([self._sample_size])
+            #print(d.get_shape())
+            #print(self._horizon)
 
-            # get operations to get cost for the current state, action and next
-            # state for all random sequences of actions, by feeding in the
-            # current state, action which is propsed to take in the cureent state,
-            # and next state got by rolling forward learnt dynamics model.
-            # note: cost here is subtracted, so that later taking it's max
-            # gives the best sequence (one with lowest cost)
-            # note2: cost is a 1-d array because cost_fn returns a 1-d array
-            cost -= self._cost_fn(cur_state,
-                                random_action_sequences[:, unroll, :],
-                                 next_state_pred)
+            # sample from the distribution and split it's output to get
+            # sample_horizon different columns, each corresponding to action
+            # at timestep t
+            # note: each row is a list of tensors, so a batch of actions at
+            # timestep t can be indexed directly
+            random_action_sequences = tf.split(dist.sample([self._sample_size]),
+                                            num_or_size_splits=self._horizon, axis=1)
 
-            # set current states to be next states predicted by model
-            # for each random sequence of actions
-            cur_state = next_state_pred
+            #print('#debug one batch_action: ', random_action_sequences[0].get_shape())
 
-        # taking the max on the cost (1-d array), now gives the best sequence
-        min_cost, min_index = tf.nn.top_k(cost, k=1)
+            # set current state to start state before unrolling action sequences
+            cur_state = state_ph
 
-        # min_index should just be a scalar now
-        min_index = tf.squeeze(min_index)
+            # unroll provided horizon number of times
+            for unroll in range(self._horizon):
 
-        # go to the sequence suggested by min_index, and then retrieve only
-        # the first action, expected dims: (self._ac_dim, )
-        best_action = random_action_sequences[min_index][0]
+                # get the next state preds from dynamics,
+                # reuse set to true to use same nn as defined earlier
+                next_state_pred = self._dynamics_func(cur_state,
+                                                    random_action_sequences[unroll],
+                                                    reuse=True)
 
-        return best_action'''
+                cost -= self._cost_fn(cur_state,
+                # get cost for state action next state tuple
+                                    random_action_sequences[unroll],
+                                     next_state_pred)
+
+                # set current state to next state
+                cur_state = next_state_pred
+
+            # get best action
+            min_cost, min_index = tf.nn.top_k(cost, k=1)
+
+            # min_index should just be a scalar now
+            min_index = tf.squeeze(min_index)
+
+            # go to the sequence suggested by min_index, and then retrieve only
+            # the first action, expected dims: (self._ac_dim, )
+            best_action = random_action_sequences[0][min_index]
+
+            # set new mean and std
+
+            # get elite sample number best costs
+            min_cost, min_index = tf.nn.top_k(cost, k=self._elite_samples)
+
+            # using the indices get the elite action sequences
+            # sequences are concatenated to get flattened 1-d tensor
+            elites = tf.gather(tf.concat(random_action_sequences, axis=1), min_index)
+
+            # compute new mean and std
+            mu = self._alpha * (tf.reduce_mean(elites, axis=0)) + mu * (1-self._alpha)
+            sigma = self._alpha * (tf.math.reduce_std(elites, axis=0)) + sigma * (1-self._alpha)
+
+        return best_action
 
     def _setup_graph(self):
         """
@@ -725,22 +741,6 @@ class CrossEntropyPolicy(object):
         # operation for next state predictions
         next_state_pred = self._dynamics_func(state_ph, action_ph, reuse=False)
 
-        # get policy that takes in state and gives action, and it's parameters
-        pred_action_ent, pred_action_ent_vars = self._setup_policy_random(state_ph, reuse=False)
-
-        # get means and stds of all parameters of policy
-        get_means, get_stds = self._setup_policy_mean_std(pred_action_ent_vars)
-        p = get_means.get_shape()
-        #print(p)
-        means_ph = tf.placeholder(shape=p, dtype=tf.float32)
-        stds_ph = tf.placeholder(shape=p, dtype=tf.float32)
-
-        # get an operation that assigns parameters according to means and stds
-        change_params, params_applied = self._assign_random_param(pred_action_ent_vars, means_ph, stds_ph)
-
-        # policy cost
-        policy_cost, initial_action = self._evaluate_policy(state_ph)
-
         # get the loss and optimizer operations by feeding in the state and
         # action placeholders along with the next state prediction operation
         loss, optimizer = self._setup_training(state_ph,
@@ -749,7 +749,7 @@ class CrossEntropyPolicy(object):
 
         ### PROBLEM 2
         ### YOUR CODE HERE
-        #best_action = self._setup_action_selection(state_ph)
+        best_action = self._setup_action_selection(state_ph)
 
         # initialize all global variables
         sess.run(tf.global_variables_initializer())
@@ -758,11 +758,7 @@ class CrossEntropyPolicy(object):
         #self.writer = tf.summary.FileWriter('./graphs/', tf.get_default_graph())
 
         return sess, state_ph, action_ph, next_state_ph, \
-                next_state_pred, loss, optimizer, \
-                pred_action_ent, pred_action_ent_vars, \
-                get_means, get_stds, \
-                means_ph, stds_ph,\
-                change_params, params_applied, policy_cost, initial_action
+                next_state_pred, loss, optimizer, best_action
 
     def train_step(self, states, actions, next_states):
         """
@@ -779,68 +775,6 @@ class CrossEntropyPolicy(object):
                                                     self._next_state_ph:next_states})
 
         return loss
-
-    def _setup_policy_random(self, states, reuse):
-        pred_action_ent = utils.build_mlp(states,
-                                    self._action_dim,
-                                    'cross_ent_policy',
-                                    reuse=reuse,
-                                    output_activation=tf.nn.tanh)
-        pred_action_ent_vars = tf.get_collection(tf.GraphKeys.GLOBAL_VARIABLES,
-                                                scope='cross_ent_policy')
-
-        return pred_action_ent, pred_action_ent_vars
-
-    def _setup_policy_mean_std(self, pred_action_ent_vars):
-
-        for var in sorted(pred_action_ent_vars, key=lambda v: v.name):
-            means = tf.concat([tf.reshape(x,(-1,)) for x in pred_action_ent_vars], axis=0)
-
-        stds = tf.ones_like(means)
-
-        return means, stds
-
-    def _assign_random_param(self, pred_action_ent_vars, means, stds):
-
-        flat_size = lambda p : int(np.prod(p.shape.as_list()))
-
-        dist = tfp.distributions.Normal(loc=means, scale=stds)
-
-        params_applied = dist.sample([1])
-        #print(params_applied.get_shape())
-        #print([flat_size(p) for p in pred_action_ent_vars])
-
-        splits = tf.split(tf.squeeze(params_applied), [flat_size(p) for p in pred_action_ent_vars])
-
-        new_params = [tf.reshape(p_new, p.shape) for p, p_new in zip(pred_action_ent_vars, splits)]
-
-        return tf.group([tf.assign(p, p_new) for p, p_new in zip(pred_action_ent_vars, new_params)]), params_applied
-
-    def _evaluate_policy(self, states):
-
-        cur_state = states
-        policy_cost = tf.zeros(shape=(1,), dtype=tf.float32)
-
-        for unroll in range(self._horizon):
-            action_selected, _ = self._setup_policy_random(cur_state, reuse=True)
-
-            if unroll == 0:
-                initial_action = action_selected
-
-            next_state_pred = self._dynamics_func(cur_state,
-                                                action_selected,
-                                                reuse=True)
-            print(action_selected[0].get_shape())
-            print(cur_state.get_shape())
-            print(next_state_pred.get_shape())
-            t = self._cost_fn(cur_state,action_selected[0],next_state_pred)
-
-            print(t.get_shape())
-            exit()
-            policy_cost += t
-            cur_state = next_state_pred
-
-        return policy_cost, initial_action
 
     def predict(self, state, action):
         """
@@ -880,62 +814,12 @@ class CrossEntropyPolicy(object):
         ### PROBLEM 2
         ### YOUR CODE HERE
         #raise NotImplementedError
-        if self.first_action == 0:
-            self.means, self.stds = self._sess.run([self._get_means, self._get_stds],
-                                                    feed_dict={self._state_ph:[state]})
 
-
-            #print(self.means)
-            #print(self.stds)
-            self.first_action = 1
-
-        print(self.means)
-        print(self.stds)
-
-        all_costs = []
-        all_actions = []
-        all_params = []
-
-        #for trials in range(self._num_init_random_rollouts):
-        for trials in range(10):
-            _, params = self._sess.run([self._change_params, self._params_applied],
-                                        feed_dict={self._means_ph:self.means,
-                                                    self._stds_ph:self.stds})
-            all_params.append(params)
-
-            cost, action = self._sess.run([self._policy_cost, self._initial_action], feed_dict={self._state_ph:[state]})
-            print(cost)
-            all_costs.append(cost)
-            all_actions.append(action)
-        print(all_costs)
-        exit()
-
-        # get top 20 inidices (lowest cost)
-        best_sequence_index = np.argsort(cost)[:20]
-
-        best_action = all_actions[best_sequence_index[0]]
-
+        start_time = time.time()
+        best_action = self._sess.run(self._best_action, feed_dict={
+                                                                self._state_ph:[state]})
+        #print('#debug time to select one action: ', time.time()- start_time)
         #print(best_action)
-
-        self.means = np.squeeze(np.mean(np.asarray(all_params)[best_sequence_index], axis=0))
-        self.stds = np.squeeze(np.std(np.asarray(all_params)[best_sequence_index], axis=0))
-
-        best_action = np.squeeze(best_action)
-
-
-
-        # get top 20 cost
-        # get action
-
-        ## set policy to a random
-        ## evaluate cost, and return first action
-        ## get it's params
-        ## find top 20 cost, take average and apply to nn
-        ## select best action
-        ## change mean and std to reflect top 20,
-
-        #best_action = self._sess.run(self._best_action, feed_dict={
-        #                                                        self._state_ph:[state]})
 
         assert np.shape(best_action) == (self._action_dim,)
         return best_action
