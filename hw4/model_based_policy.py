@@ -3,8 +3,6 @@ import numpy as np
 import tensorflow_probability as tfp
 import utils
 
-#np.random.seed(10)
-#tf.set_random_seed(10)
 import time
 
 
@@ -79,7 +77,6 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        # raise NotImplementedError
 
         # define placeholder for state and action, with their respective
         # second dimension as supplied
@@ -122,7 +119,6 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        # raise NotImplementedError
 
         # operations to normalize the states and actions,
         # using the statistics of initial dataset
@@ -175,7 +171,6 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        #raise NotImplementedError
 
         # operations for actual state difference and predicted state difference
         actual_diff = next_state_ph - state_ph
@@ -305,7 +300,7 @@ class ModelBasedPolicy(object):
         # the first action, expected dims: (self._ac_dim, )
         best_action = random_action_sequences[min_index][0]
 
-        return best_action
+        return best_action,cost
 
     def _setup_graph(self):
         """
@@ -333,7 +328,7 @@ class ModelBasedPolicy(object):
 
         ### PROBLEM 2
         ### YOUR CODE HERE
-        best_action = self._setup_action_selection(state_ph)
+        best_action, self.cost = self._setup_action_selection(state_ph)
 
         # initialize all global variables
         sess.run(tf.global_variables_initializer())
@@ -353,7 +348,7 @@ class ModelBasedPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        #raise NotImplementedError
+
         _, loss = self._sess.run([self._optimizer, self._loss], feed_dict={self._state_ph:states,
                                                     self._action_ph:actions,
                                                     self._next_state_ph:next_states})
@@ -375,7 +370,7 @@ class ModelBasedPolicy(object):
 
         ### PROBLEM 1
         ### YOUR CODE HERE
-        #raise NotImplementedError
+
         # get next state pred by feeding in current state and action
         next_state_pred = self._sess.run(self._next_state_pred, feed_dict={
                                                                 self._state_ph:[state],
@@ -397,10 +392,13 @@ class ModelBasedPolicy(object):
 
         ### PROBLEM 2
         ### YOUR CODE HERE
-        #raise NotImplementedError
-        best_action = self._sess.run(self._best_action, feed_dict={
+
+        best_action,cost = self._sess.run([self._best_action,self.cost], feed_dict={
                                                                 self._state_ph:[state]})
-        print(best_action)
+        print('#debug best cost: {}, worst cost: {}'.format(-1*max(cost), -1*min(cost)))
+        print('#debug average cost: ', -1 * np.mean(cost))
+        print('#debug elites cost initially ', -1* np.sort(cost)[-25:])
+
 
         assert np.shape(best_action) == (self._action_dim,)
         return best_action
@@ -458,16 +456,16 @@ class CrossEntropyPolicy(object):
         self._nn_layers = nn_layers
         self._learning_rate = 1e-3
 
-        # parameters for cross entropy method
-        self._alpha = 0.7
+        # add this percent of the new stats to old, 0.4 < x < 1 works well
+        # used in cross entropy method
+        self._alpha = 0.8
 
         # Number of sample points to evaluate per iteration, and number
-        # of elites to select
+        # of elites to select, p% are selected
         self._sample_size = 256
         self._elite_samples = int(0.2 * self._sample_size)
 
-        # get placeholders? TODO: what is this?
-        # TODO: Implementation pending
+        # get placeholders
         self._sess, self._state_ph, self._action_ph, self._next_state_ph,\
             self._next_state_pred, self._loss, self._optimizer, self._best_action = self._setup_graph()
 
@@ -486,7 +484,6 @@ class CrossEntropyPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        # raise NotImplementedError
 
         # define placeholder for state and action, with their respective
         # second dimension as supplied
@@ -529,7 +526,6 @@ class CrossEntropyPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        # raise NotImplementedError
 
         # operations to normalize the states and actions,
         # using the statistics of initial dataset
@@ -582,7 +578,6 @@ class CrossEntropyPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        #raise NotImplementedError
 
         # operations for actual state difference and predicted state difference
         actual_diff = next_state_ph - state_ph
@@ -644,8 +639,9 @@ class CrossEntropyPolicy(object):
         state_ph = tf.matmul(tf.ones([self._sample_size ,1]), state_ph)
         print(state_ph.get_shape())
 
-        # hold costs of the trajectories
-        cost = tf.zeros([self._sample_size,], dtype=tf.float32)
+
+
+        cost2 = tf.zeros([1, self._sample_size], dtype=tf.float32)
 
         # mean and std to create gaussian dist from initially,
         # note: this is a flattened dist, actions are extracted after sampling
@@ -653,9 +649,14 @@ class CrossEntropyPolicy(object):
         mu = tf.zeros([self._action_dim * self._horizon,], dtype=tf.float32)
         sigma = tf.ones([self._action_dim * self._horizon,], dtype=tf.float32)
 
+        sigma2 = tf.ones([1, self._action_dim * self._horizon], dtype=tf.float32)
+
         # run cross entropy method fot total samples / sample size times
         for ce_iter in range(self._num_random_action_selection  //\
                             self._sample_size):
+
+            # hold costs of the trajectories
+            cost = tf.zeros([self._sample_size,], dtype=tf.float32)
 
             # create a truncated normal dist, using current mu and sigma,
             # high and low according to the environment
@@ -690,8 +691,8 @@ class CrossEntropyPolicy(object):
                                                     random_action_sequences[unroll],
                                                     reuse=True)
 
-                cost -= self._cost_fn(cur_state,
                 # get cost for state action next state tuple
+                cost -= self._cost_fn(cur_state,
                                     random_action_sequences[unroll],
                                      next_state_pred)
 
@@ -721,7 +722,11 @@ class CrossEntropyPolicy(object):
             mu = self._alpha * (tf.reduce_mean(elites, axis=0)) + mu * (1-self._alpha)
             sigma = self._alpha * (tf.math.reduce_std(elites, axis=0)) + sigma * (1-self._alpha)
 
-        return best_action
+            cost2 = tf.concat([cost2, [cost]], axis=0)
+            sigma2 = tf.concat([sigma2, [sigma]], axis=0)
+            actions = random_action_sequences
+
+        return best_action, cost2, sigma2, actions
 
     def _setup_graph(self):
         """
@@ -749,7 +754,7 @@ class CrossEntropyPolicy(object):
 
         ### PROBLEM 2
         ### YOUR CODE HERE
-        best_action = self._setup_action_selection(state_ph)
+        best_action, self.cost2, self.sigma, self.actions = self._setup_action_selection(state_ph)
 
         # initialize all global variables
         sess.run(tf.global_variables_initializer())
@@ -769,7 +774,6 @@ class CrossEntropyPolicy(object):
         """
         ### PROBLEM 1
         ### YOUR CODE HERE
-        #raise NotImplementedError
         _, loss = self._sess.run([self._optimizer, self._loss], feed_dict={self._state_ph:states,
                                                     self._action_ph:actions,
                                                     self._next_state_ph:next_states})
@@ -791,7 +795,7 @@ class CrossEntropyPolicy(object):
 
         ### PROBLEM 1
         ### YOUR CODE HERE
-        #raise NotImplementedError
+
         # get next state pred by feeding in current state and action
         next_state_pred = self._sess.run(self._next_state_pred, feed_dict={
                                                                 self._state_ph:[state],
@@ -813,13 +817,36 @@ class CrossEntropyPolicy(object):
 
         ### PROBLEM 2
         ### YOUR CODE HERE
-        #raise NotImplementedError
 
         start_time = time.time()
-        best_action = self._sess.run(self._best_action, feed_dict={
+        best_action, cost, sigma, actions = self._sess.run([self._best_action, self.cost2, self.sigma, self.actions], feed_dict={
                                                                 self._state_ph:[state]})
+
+        #print('#debug initially best cost: {}, worst cost {}'.format(-1 * max(cost[1]),-1 * min(cost[1])))
+        #print('#debug finally best cost:{}, worst cost {} '.format(-1 * max(cost[-1]), -1 * min(cost[-1])))
+        #print('#debug average cost at start: ', -1 * np.mean(cost[1]))
+        #print('#debug average cost at end: ', -1 * np.mean(cost[-1]))
+        cost_sort=np.sort(cost, axis=1)
+        #for i in range(len(cost_sort)):
+        #    print('#debug iter: ', i)
+        #    print('#debug best: {}, worst: {}'.format(-1*max(cost[i]), -1*min(cost[i])))
+        #print(cost_sort)
+        #print('#debug elites cost initially ', -1* cost_sort[1][-self._elite_samples:])
+        #print('#debug elites cost finally: ', -1 * cost_sort[-1][-self._elite_samples:])
+        #print('#debug sigma: ', sigma)
+        if -1 * cost_sort[1][-1] < -1 * cost_sort[-1][-1]:
+            print('ERROR')
+            print('Adjust cross entropy hyperparameters,\
+                Performance is not improving every iteration of ce')
+
+            for i in range(len(cost_sort)):
+                print('#debug iter: ', i)
+                print('#debug best: {}, worst: {}'.format(-1*max(cost[i]), -1*min(cost[i])))
+                print('#debug sigma: ', sigma)
+        #print(cost[-1])
         #print('#debug time to select one action: ', time.time()- start_time)
-        #print(best_action)
+        #print('output action: ', best_action)
+        #print('action with lowest cost: ', actions[0][np.argmax(cost[-1])])
 
         assert np.shape(best_action) == (self._action_dim,)
         return best_action

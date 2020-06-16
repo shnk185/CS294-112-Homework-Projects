@@ -199,11 +199,14 @@ class Dataset(object):
             # get all rewards received in a trajectory
             rewards = self._rewards[start_idx:end_idx]
 
+
             # append sum of rewards to returns array
             returns.append(np.sum(rewards))
 
             start_idx = end_idx
 
+        print('#debug returns: ', returns)
+        
         # record to file
         logger.record_tabular('ReturnAvg', np.mean(returns))
         logger.record_tabular('ReturnStd', np.std(returns))
