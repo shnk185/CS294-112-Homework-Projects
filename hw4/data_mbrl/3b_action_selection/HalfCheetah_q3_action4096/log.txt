@@ -1,0 +1,234 @@
+06-13 17:48:54 HalfCheetah_q3_action4096 INFO     Gathering random dataset
+06-13 17:48:54 HalfCheetah_q3_action4096 INFO     Creating policy
+06-13 17:48:56 HalfCheetah_q3_action4096 INFO     Iteration -1
+06-13 17:48:56 HalfCheetah_q3_action4096 INFO     ---------  ---------
+06-13 17:48:56 HalfCheetah_q3_action4096 INFO     Itr          -1
+06-13 17:48:56 HalfCheetah_q3_action4096 INFO     ReturnAvg  -146.108
+06-13 17:48:56 HalfCheetah_q3_action4096 INFO     ReturnMax   -91.7572
+06-13 17:48:56 HalfCheetah_q3_action4096 INFO     ReturnMin  -187.118
+06-13 17:48:56 HalfCheetah_q3_action4096 INFO     ReturnStd    29.3565
+06-13 17:48:56 HalfCheetah_q3_action4096 INFO     ---------  ---------
+06-13 17:48:56 HalfCheetah_q3_action4096 DEBUG    
+06-13 17:48:56 HalfCheetah_q3_action4096 DEBUG    : total      0.0 (100.0%)
+06-13 17:48:56 HalfCheetah_q3_action4096 DEBUG    : other      0.0 (100.0%)
+06-13 17:48:56 HalfCheetah_q3_action4096 DEBUG    
+06-13 17:48:56 HalfCheetah_q3_action4096 INFO     Iteration 0
+06-13 17:48:56 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 17:48:59 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     -----------------  -----------
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     Itr                  0
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     ReturnAvg           68.0272
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     ReturnMax          117.107
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     ReturnMin           38.6588
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     ReturnStd           21.0473
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.0280039
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     TrainingLossStart    1.02301
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     -----------------  -----------
+06-13 17:57:05 HalfCheetah_q3_action4096 DEBUG    
+06-13 17:57:05 HalfCheetah_q3_action4096 DEBUG    : total      489.1 (100.0%)
+06-13 17:57:05 HalfCheetah_q3_action4096 DEBUG    : get action 485.8 (99.3%)
+06-13 17:57:05 HalfCheetah_q3_action4096 DEBUG    : train policy 2.3 (0.5%)
+06-13 17:57:05 HalfCheetah_q3_action4096 DEBUG    : env step   0.8 (0.2%)
+06-13 17:57:05 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 17:57:05 HalfCheetah_q3_action4096 DEBUG    
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     Iteration 1
+06-13 17:57:05 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 17:57:10 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     -----------------  -----------
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     Itr                  1
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     ReturnAvg          129.29
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     ReturnMax          184.135
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     ReturnMin           47.3158
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     ReturnStd           44.295
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.0205135
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     TrainingLossStart    0.0419888
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     -----------------  -----------
+06-13 18:04:57 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:04:57 HalfCheetah_q3_action4096 DEBUG    : total      471.1 (100.0%)
+06-13 18:04:57 HalfCheetah_q3_action4096 DEBUG    : get action 465.4 (98.8%)
+06-13 18:04:57 HalfCheetah_q3_action4096 DEBUG    : train policy 4.7 (1.0%)
+06-13 18:04:57 HalfCheetah_q3_action4096 DEBUG    : env step   0.8 (0.2%)
+06-13 18:04:57 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 18:04:57 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     Iteration 2
+06-13 18:04:57 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 18:05:03 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     -----------------  -----------
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     Itr                  2
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     ReturnAvg          189.631
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     ReturnMax          232.864
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     ReturnMin          124.826
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     ReturnStd           34.9265
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.014375
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     TrainingLossStart    0.0237555
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     -----------------  -----------
+06-13 18:12:55 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:12:55 HalfCheetah_q3_action4096 DEBUG    : total      478.1 (100.0%)
+06-13 18:12:55 HalfCheetah_q3_action4096 DEBUG    : get action 470.4 (98.4%)
+06-13 18:12:55 HalfCheetah_q3_action4096 DEBUG    : train policy 6.8 (1.4%)
+06-13 18:12:55 HalfCheetah_q3_action4096 DEBUG    : env step   0.8 (0.2%)
+06-13 18:12:55 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 18:12:55 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     Iteration 3
+06-13 18:12:55 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 18:13:04 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     -----------------  -----------
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     Itr                  3
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     ReturnAvg          243.536
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     ReturnMax          348.971
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     ReturnMin          181.315
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     ReturnStd           45.2238
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.0110556
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     TrainingLossStart    0.0206533
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     -----------------  -----------
+06-13 18:21:01 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:21:01 HalfCheetah_q3_action4096 DEBUG    : total      486.0 (100.0%)
+06-13 18:21:01 HalfCheetah_q3_action4096 DEBUG    : get action 475.8 (97.9%)
+06-13 18:21:01 HalfCheetah_q3_action4096 DEBUG    : train policy 9.3 (1.9%)
+06-13 18:21:01 HalfCheetah_q3_action4096 DEBUG    : env step   0.8 (0.2%)
+06-13 18:21:01 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 18:21:01 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     Iteration 4
+06-13 18:21:01 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 18:21:13 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     -----------------  -----------
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     Itr                  4
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     ReturnAvg          258.263
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     ReturnMax          279.51
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     ReturnMin          216.277
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     ReturnStd           19.1093
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.0140734
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     TrainingLossStart    0.0125311
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     -----------------  -----------
+06-13 18:29:25 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:29:25 HalfCheetah_q3_action4096 DEBUG    : total      504.5 (100.0%)
+06-13 18:29:25 HalfCheetah_q3_action4096 DEBUG    : get action 491.0 (97.3%)
+06-13 18:29:25 HalfCheetah_q3_action4096 DEBUG    : train policy 12.4 (2.5%)
+06-13 18:29:25 HalfCheetah_q3_action4096 DEBUG    : env step   0.8 (0.2%)
+06-13 18:29:25 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 18:29:25 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     Iteration 5
+06-13 18:29:25 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 18:29:39 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     Itr                  5
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     ReturnAvg          283.883
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     ReturnMax          362.739
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     ReturnMin          192.983
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     ReturnStd           42.9612
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.00854369
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     TrainingLossStart    0.0141811
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 18:37:38 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:37:38 HalfCheetah_q3_action4096 DEBUG    : total      492.4 (100.0%)
+06-13 18:37:38 HalfCheetah_q3_action4096 DEBUG    : get action 477.4 (97.0%)
+06-13 18:37:38 HalfCheetah_q3_action4096 DEBUG    : train policy 14.0 (2.9%)
+06-13 18:37:38 HalfCheetah_q3_action4096 DEBUG    : env step   0.8 (0.2%)
+06-13 18:37:38 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 18:37:38 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     Iteration 6
+06-13 18:37:38 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 18:37:54 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     Itr                  6
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     ReturnAvg          321.954
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     ReturnMax          376.997
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     ReturnMin          262.651
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     ReturnStd           35.6884
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.00661784
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     TrainingLossStart    0.0104662
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 18:45:54 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:45:54 HalfCheetah_q3_action4096 DEBUG    : total      496.8 (100.0%)
+06-13 18:45:54 HalfCheetah_q3_action4096 DEBUG    : get action 479.6 (96.5%)
+06-13 18:45:54 HalfCheetah_q3_action4096 DEBUG    : train policy 16.2 (3.3%)
+06-13 18:45:54 HalfCheetah_q3_action4096 DEBUG    : env step   0.8 (0.2%)
+06-13 18:45:54 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 18:45:54 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     Iteration 7
+06-13 18:45:54 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 18:46:13 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     Itr                  7
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     ReturnAvg          315.84
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     ReturnMax          396.08
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     ReturnMin          264.385
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     ReturnStd           45.3347
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.00575863
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     TrainingLossStart    0.00951128
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 18:54:10 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:54:10 HalfCheetah_q3_action4096 DEBUG    : total      495.7 (100.0%)
+06-13 18:54:10 HalfCheetah_q3_action4096 DEBUG    : get action 476.6 (96.1%)
+06-13 18:54:10 HalfCheetah_q3_action4096 DEBUG    : train policy 18.2 (3.7%)
+06-13 18:54:10 HalfCheetah_q3_action4096 DEBUG    : env step   0.8 (0.2%)
+06-13 18:54:10 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 18:54:10 HalfCheetah_q3_action4096 DEBUG    
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     Iteration 8
+06-13 18:54:10 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 18:54:31 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     Itr                  8
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     ReturnAvg          317.897
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     ReturnMax          383.811
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     ReturnMin          264.313
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     ReturnStd           36.5189
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.00608902
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     TrainingLossStart    0.00685851
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 19:02:16 HalfCheetah_q3_action4096 DEBUG    
+06-13 19:02:16 HalfCheetah_q3_action4096 DEBUG    : total      485.7 (100.0%)
+06-13 19:02:16 HalfCheetah_q3_action4096 DEBUG    : get action 464.3 (95.6%)
+06-13 19:02:16 HalfCheetah_q3_action4096 DEBUG    : train policy 20.4 (4.2%)
+06-13 19:02:16 HalfCheetah_q3_action4096 DEBUG    : env step   0.7 (0.2%)
+06-13 19:02:16 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 19:02:16 HalfCheetah_q3_action4096 DEBUG    
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     Iteration 9
+06-13 19:02:16 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 19:02:38 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     Itr                  9
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     ReturnAvg          345.539
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     ReturnMax          403.121
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     ReturnMin          274.715
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     ReturnStd           38.8215
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.00630195
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     TrainingLossStart    0.00729325
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 19:10:25 HalfCheetah_q3_action4096 DEBUG    
+06-13 19:10:25 HalfCheetah_q3_action4096 DEBUG    : total      488.9 (100.0%)
+06-13 19:10:25 HalfCheetah_q3_action4096 DEBUG    : get action 465.5 (95.2%)
+06-13 19:10:25 HalfCheetah_q3_action4096 DEBUG    : train policy 22.5 (4.6%)
+06-13 19:10:25 HalfCheetah_q3_action4096 DEBUG    : env step   0.7 (0.2%)
+06-13 19:10:25 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 19:10:25 HalfCheetah_q3_action4096 DEBUG    
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     Iteration 10
+06-13 19:10:25 HalfCheetah_q3_action4096 INFO     Training policy...
+06-13 19:10:50 HalfCheetah_q3_action4096 INFO     Gathering rollouts...
+06-13 19:18:38 HalfCheetah_q3_action4096 INFO     Appending dataset...
+06-13 19:18:38 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 19:18:38 HalfCheetah_q3_action4096 INFO     Itr                 10
+06-13 19:18:38 HalfCheetah_q3_action4096 INFO     ReturnAvg          295.304
+06-13 19:18:38 HalfCheetah_q3_action4096 INFO     ReturnMax          380.766
+06-13 19:18:38 HalfCheetah_q3_action4096 INFO     ReturnMin          231.361
+06-13 19:18:38 HalfCheetah_q3_action4096 INFO     ReturnStd           54.1299
+06-13 19:18:38 HalfCheetah_q3_action4096 INFO     TrainingLossFinal    0.00685294
+06-13 19:18:38 HalfCheetah_q3_action4096 INFO     TrainingLossStart    0.00573943
+06-13 19:18:38 HalfCheetah_q3_action4096 INFO     -----------------  ------------
+06-13 19:18:38 HalfCheetah_q3_action4096 DEBUG    
+06-13 19:18:38 HalfCheetah_q3_action4096 DEBUG    : total      493.7 (100.0%)
+06-13 19:18:38 HalfCheetah_q3_action4096 DEBUG    : get action 467.9 (94.8%)
+06-13 19:18:38 HalfCheetah_q3_action4096 DEBUG    : train policy 24.9 (5.0%)
+06-13 19:18:38 HalfCheetah_q3_action4096 DEBUG    : env step   0.7 (0.2%)
+06-13 19:18:38 HalfCheetah_q3_action4096 DEBUG    : other      0.2 (0.0%)
+06-13 19:18:38 HalfCheetah_q3_action4096 DEBUG    
