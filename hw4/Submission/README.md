@@ -15,7 +15,7 @@
 ### Variation of return with number of iterations of data collection and training
 ![3a](../data_mbrl/3a/3a.png)
 
-## Hyperparameter sweep for Model Based RL with on policy data collection
+## Problem 3b Hyperparameter sweep for Model Based RL with on policy data collection
 
 ### Graph of variation of return with number of random sequences used for action selection
 ![3b-ac](../data_mbrl/3b_action_selection/3b_ac.png)
@@ -23,9 +23,9 @@
 ### Graph of variation of return with mpc horizon used for action selection
 ![3b-h](../data_mbrl/3b_mpc_horizon/3b_horizon.png)
 
-
 ### Graph of variation of return with number of hidden layers used in dynamics model
 ![3b-nn](../data_mbrl/3b_nn_layers/3b_nn.png)
 
-## Graph comparing performance of cross entropy method to random  action selection for mpc
+## Extra Credit Problem
+### Graph comparing performance of cross entropy method to random  action selection for mpc
 ![extra](../data_mbrl/extra/extra.png)
