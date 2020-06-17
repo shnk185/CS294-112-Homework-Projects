@@ -1,4 +1,5 @@
 import os
+import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -8,7 +9,6 @@ import utils
 from logger import logger
 from timer import timeit
 
-import time
 
 class ModelBasedRL(object):
 
@@ -23,7 +23,8 @@ class ModelBasedRL(object):
                  render=False,
                  mpc_horizon=15,
                  num_random_action_selection=4096,
-                 nn_layers=1):
+                 nn_layers=1,
+                 optimization_method='Random Shooting'):
         """
         env: gym env to use
         num_init_random_rollouts: no of random rollouts initially
@@ -37,6 +38,7 @@ class ModelBasedRL(object):
         num_random_action_selection: length of random sequence to evaluate with
                                     model
         nn_layers: number of layers in nn
+        optimization method:
         """
         # save env and max rollout length
         self._env = env
@@ -70,11 +72,21 @@ class ModelBasedRL(object):
 
         # get a policy by feeding in env, random dataset, planning horizon, and
         # number of random action sequences to consider for mpc
-        self._policy = CrossEntropyPolicy(env,
+        if optimization_method == 'Random Shooting':
+            self._policy = ModelBasedPolicy(env,
                                         self._random_dataset,
                                         horizon=mpc_horizon,
                                         num_random_action_selection=num_random_action_selection)
+        elif optimization_method == 'Cross Entropy Method':
+            self._policy = CrossEntropyPolicy(env,
+                                        self._random_dataset,
+                                        horizon=mpc_horizon,
+                                        num_random_action_selection=num_random_action_selection)
+        else:
+            print('Invalid optimization method: {}, exiting'.format(optimization_method))
+            exit()
 
+        # print type of policy being used
         print('#debug policy: ', type(self._policy))
 
         # TODO: what is this?
@@ -98,8 +110,11 @@ class ModelBasedRL(object):
             done = False
             t = 0
 
+            # print rollout number and save start time
             print('rollout: ', _)
             time_rs = time.time()
+
+
             while not done:
                 # render the simulator if specified
                 if self._render:
@@ -130,6 +145,8 @@ class ModelBasedRL(object):
                 # set current state to next state and increment timesteps
                 state = next_state
                 t += 1
+
+            # print time of one rollout
             print(time.time()-time_rs)
 
         # return created dataset
@@ -217,10 +234,12 @@ class ModelBasedRL(object):
 
             ### PROBLEM 1
             ### YOUR CODE HERE
-            #print('#debug states: ', states)
-            #print('#debug states.shape: ', states.shape)
-            #raise NotImplementedError
+
+            # get the first state of the trajectory
             cur_state = states[0]
+
+            # predict states beginning with the first state and all actions
+            # provided
             for ac in actions:
                 # append the next state prediction to pred states
                 pred_states.append(self._policy.predict(cur_state, ac))
@@ -284,7 +303,7 @@ class ModelBasedRL(object):
         eval_dataset = self._gather_rollouts(self._policy,
                                             self._num_init_random_rollouts)
 
-        # fed in the dataset collected using trained policy to evaluate
+        # feed in the dataset collected using trained policy to evaluate
         # it's performance
         logger.info('Trained policy')
         self._log(eval_dataset)

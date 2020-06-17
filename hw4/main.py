@@ -56,7 +56,8 @@ mbrl = ModelBasedRL(env=env,
                     render=args.render,
                     mpc_horizon=args.mpc_horizon,
                     num_random_action_selection=args.num_random_action_selection,
-                    nn_layers=args.nn_layers)
+                    nn_layers=args.nn_layers,
+                    optimization_method='Random Shooting')
 
 # create a dictionary of references to methods implementing questions,
 # and only retrieve single reference specified in args.question

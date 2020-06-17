@@ -1,0 +1,234 @@
+06-17 09:03:57 HalfCheetah_q3_layers1 INFO     Gathering random dataset
+06-17 09:03:58 HalfCheetah_q3_layers1 INFO     Creating policy
+06-17 09:03:59 HalfCheetah_q3_layers1 INFO     Iteration -1
+06-17 09:03:59 HalfCheetah_q3_layers1 INFO     ---------  ---------
+06-17 09:03:59 HalfCheetah_q3_layers1 INFO     Itr          -1
+06-17 09:03:59 HalfCheetah_q3_layers1 INFO     ReturnAvg  -144.081
+06-17 09:03:59 HalfCheetah_q3_layers1 INFO     ReturnMax  -102.119
+06-17 09:03:59 HalfCheetah_q3_layers1 INFO     ReturnMin  -196.883
+06-17 09:03:59 HalfCheetah_q3_layers1 INFO     ReturnStd    30.8515
+06-17 09:03:59 HalfCheetah_q3_layers1 INFO     ---------  ---------
+06-17 09:03:59 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:03:59 HalfCheetah_q3_layers1 DEBUG    : total      0.0 (100.0%)
+06-17 09:03:59 HalfCheetah_q3_layers1 DEBUG    : other      0.0 (100.0%)
+06-17 09:03:59 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:03:59 HalfCheetah_q3_layers1 INFO     Iteration 0
+06-17 09:03:59 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 09:04:01 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     -----------------  ----------
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     Itr                  0
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     ReturnAvg          -51.4332
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     ReturnMax           -8.41648
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     ReturnMin          -82.6986
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     ReturnStd           23.2661
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.030792
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     TrainingLossStart    1.07796
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     -----------------  ----------
+06-17 09:12:23 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:12:23 HalfCheetah_q3_layers1 DEBUG    : total      504.3 (100.0%)
+06-17 09:12:23 HalfCheetah_q3_layers1 DEBUG    : get action 501.0 (99.3%)
+06-17 09:12:23 HalfCheetah_q3_layers1 DEBUG    : train policy 2.3 (0.5%)
+06-17 09:12:23 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 09:12:23 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 09:12:23 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     Iteration 1
+06-17 09:12:23 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 09:12:28 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     -----------------  -----------
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     Itr                  1
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     ReturnAvg           74.9678
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     ReturnMax          110.183
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     ReturnMin           36.3051
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     ReturnStd           24.3816
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.0208331
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     TrainingLossStart    0.0390646
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     -----------------  -----------
+06-17 09:20:51 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:20:51 HalfCheetah_q3_layers1 DEBUG    : total      507.9 (100.0%)
+06-17 09:20:51 HalfCheetah_q3_layers1 DEBUG    : get action 502.1 (98.9%)
+06-17 09:20:51 HalfCheetah_q3_layers1 DEBUG    : train policy 4.7 (0.9%)
+06-17 09:20:51 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 09:20:51 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 09:20:51 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     Iteration 2
+06-17 09:20:51 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 09:20:59 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     -----------------  -----------
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     Itr                  2
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     ReturnAvg          186.836
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     ReturnMax          245.967
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     ReturnMin          146.063
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     ReturnStd           31.5996
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.0106852
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     TrainingLossStart    0.0219202
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     -----------------  -----------
+06-17 09:29:21 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:29:21 HalfCheetah_q3_layers1 DEBUG    : total      509.9 (100.0%)
+06-17 09:29:21 HalfCheetah_q3_layers1 DEBUG    : get action 501.5 (98.4%)
+06-17 09:29:21 HalfCheetah_q3_layers1 DEBUG    : train policy 7.3 (1.4%)
+06-17 09:29:21 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 09:29:21 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 09:29:21 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     Iteration 3
+06-17 09:29:21 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 09:29:31 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     Itr                  3
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     ReturnAvg          221.478
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     ReturnMax          277.484
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     ReturnMin          159.652
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     ReturnStd           33.2287
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.00791201
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     TrainingLossStart    0.0186058
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 09:37:54 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:37:54 HalfCheetah_q3_layers1 DEBUG    : total      512.8 (100.0%)
+06-17 09:37:54 HalfCheetah_q3_layers1 DEBUG    : get action 502.2 (97.9%)
+06-17 09:37:54 HalfCheetah_q3_layers1 DEBUG    : train policy 9.5 (1.9%)
+06-17 09:37:54 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 09:37:54 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 09:37:54 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     Iteration 4
+06-17 09:37:54 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 09:38:06 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     -----------------  -----------
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     Itr                  4
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     ReturnAvg          233.613
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     ReturnMax          290.063
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     ReturnMin          170.244
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     ReturnStd           29.6197
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.0100669
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     TrainingLossStart    0.0117328
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     -----------------  -----------
+06-17 09:46:26 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:46:26 HalfCheetah_q3_layers1 DEBUG    : total      512.4 (100.0%)
+06-17 09:46:26 HalfCheetah_q3_layers1 DEBUG    : get action 499.5 (97.5%)
+06-17 09:46:26 HalfCheetah_q3_layers1 DEBUG    : train policy 12.0 (2.3%)
+06-17 09:46:26 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 09:46:26 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 09:46:26 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     Iteration 5
+06-17 09:46:26 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 09:46:40 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     Itr                  5
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     ReturnAvg          268.536
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     ReturnMax          323.926
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     ReturnMin          197.844
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     ReturnStd           48.3267
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.00821853
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     TrainingLossStart    0.0134576
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 09:55:02 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:55:02 HalfCheetah_q3_layers1 DEBUG    : total      515.3 (100.0%)
+06-17 09:55:02 HalfCheetah_q3_layers1 DEBUG    : get action 500.2 (97.1%)
+06-17 09:55:02 HalfCheetah_q3_layers1 DEBUG    : train policy 14.1 (2.7%)
+06-17 09:55:02 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 09:55:02 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 09:55:02 HalfCheetah_q3_layers1 DEBUG    
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     Iteration 6
+06-17 09:55:02 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 09:55:18 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     Itr                  6
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     ReturnAvg          308.258
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     ReturnMax          349.899
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     ReturnMin          258.803
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     ReturnStd           29.2459
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.00620687
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     TrainingLossStart    0.0100941
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 10:03:40 HalfCheetah_q3_layers1 DEBUG    
+06-17 10:03:40 HalfCheetah_q3_layers1 DEBUG    : total      517.9 (100.0%)
+06-17 10:03:40 HalfCheetah_q3_layers1 DEBUG    : get action 500.4 (96.6%)
+06-17 10:03:40 HalfCheetah_q3_layers1 DEBUG    : train policy 16.5 (3.2%)
+06-17 10:03:40 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 10:03:40 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 10:03:40 HalfCheetah_q3_layers1 DEBUG    
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     Iteration 7
+06-17 10:03:40 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 10:03:59 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     Itr                  7
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     ReturnAvg          301.518
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     ReturnMax          374.973
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     ReturnMin          238.095
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     ReturnStd           39.1623
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.00498912
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     TrainingLossStart    0.00759038
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 10:12:19 HalfCheetah_q3_layers1 DEBUG    
+06-17 10:12:19 HalfCheetah_q3_layers1 DEBUG    : total      519.6 (100.0%)
+06-17 10:12:19 HalfCheetah_q3_layers1 DEBUG    : get action 499.0 (96.0%)
+06-17 10:12:19 HalfCheetah_q3_layers1 DEBUG    : train policy 19.6 (3.8%)
+06-17 10:12:19 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 10:12:19 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 10:12:19 HalfCheetah_q3_layers1 DEBUG    
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     Iteration 8
+06-17 10:12:19 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 10:12:41 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     Itr                  8
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     ReturnAvg          347.498
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     ReturnMax          432.135
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     ReturnMin          288.34
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     ReturnStd           41.7519
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.00732785
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     TrainingLossStart    0.00733468
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 10:21:04 HalfCheetah_q3_layers1 DEBUG    
+06-17 10:21:04 HalfCheetah_q3_layers1 DEBUG    : total      524.8 (100.0%)
+06-17 10:21:04 HalfCheetah_q3_layers1 DEBUG    : get action 502.1 (95.7%)
+06-17 10:21:04 HalfCheetah_q3_layers1 DEBUG    : train policy 21.7 (4.1%)
+06-17 10:21:04 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 10:21:04 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 10:21:04 HalfCheetah_q3_layers1 DEBUG    
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     Iteration 9
+06-17 10:21:04 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 10:21:28 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     Itr                  9
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     ReturnAvg          347.293
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     ReturnMax          411.521
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     ReturnMin          285.146
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     ReturnStd           39.4321
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.00712395
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     TrainingLossStart    0.00587787
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 10:29:52 HalfCheetah_q3_layers1 DEBUG    
+06-17 10:29:52 HalfCheetah_q3_layers1 DEBUG    : total      528.0 (100.0%)
+06-17 10:29:52 HalfCheetah_q3_layers1 DEBUG    : get action 502.4 (95.2%)
+06-17 10:29:52 HalfCheetah_q3_layers1 DEBUG    : train policy 24.6 (4.7%)
+06-17 10:29:52 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 10:29:52 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 10:29:52 HalfCheetah_q3_layers1 DEBUG    
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     Iteration 10
+06-17 10:29:52 HalfCheetah_q3_layers1 INFO     Training policy...
+06-17 10:30:18 HalfCheetah_q3_layers1 INFO     Gathering rollouts...
+06-17 10:38:44 HalfCheetah_q3_layers1 INFO     Appending dataset...
+06-17 10:38:44 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 10:38:44 HalfCheetah_q3_layers1 INFO     Itr                 10
+06-17 10:38:44 HalfCheetah_q3_layers1 INFO     ReturnAvg          356.514
+06-17 10:38:44 HalfCheetah_q3_layers1 INFO     ReturnMax          438.743
+06-17 10:38:44 HalfCheetah_q3_layers1 INFO     ReturnMin          298.345
+06-17 10:38:44 HalfCheetah_q3_layers1 INFO     ReturnStd           45.5888
+06-17 10:38:44 HalfCheetah_q3_layers1 INFO     TrainingLossFinal    0.00864012
+06-17 10:38:44 HalfCheetah_q3_layers1 INFO     TrainingLossStart    0.0060757
+06-17 10:38:44 HalfCheetah_q3_layers1 INFO     -----------------  ------------
+06-17 10:38:44 HalfCheetah_q3_layers1 DEBUG    
+06-17 10:38:44 HalfCheetah_q3_layers1 DEBUG    : total      531.8 (100.0%)
+06-17 10:38:44 HalfCheetah_q3_layers1 DEBUG    : get action 504.2 (94.8%)
+06-17 10:38:44 HalfCheetah_q3_layers1 DEBUG    : train policy 26.6 (5.0%)
+06-17 10:38:44 HalfCheetah_q3_layers1 DEBUG    : env step   0.8 (0.2%)
+06-17 10:38:44 HalfCheetah_q3_layers1 DEBUG    : other      0.2 (0.0%)
+06-17 10:38:44 HalfCheetah_q3_layers1 DEBUG    

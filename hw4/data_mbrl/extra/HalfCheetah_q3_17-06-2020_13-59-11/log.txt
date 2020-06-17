@@ -1,0 +1,234 @@
+06-17 13:59:11 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering random dataset
+06-17 13:59:11 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Creating policy
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration -1
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ---------  ---------
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr          -1
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg  -155.407
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax   -48.2539
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin  -189.628
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd    43.3543
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ---------  ---------
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      0.0 (100.0%)
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.0 (100.0%)
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 0
+06-17 13:59:12 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 13:59:14 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ----------
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                  0
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg           -3.53833
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax           50.0996
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin          -36.6139
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           25.7609
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.036659
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.982226
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ----------
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      490.4 (100.0%)
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 487.2 (99.3%)
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 2.2 (0.5%)
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.2%)
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 1
+06-17 14:07:23 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 14:07:27 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  -----------
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                  1
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg          126.576
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax          187.714
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin           64.1695
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           41.4294
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.0194659
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.0372855
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  -----------
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      489.4 (100.0%)
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 483.8 (98.9%)
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 4.6 (0.9%)
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.2%)
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 2
+06-17 14:15:32 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 14:15:39 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  -----------
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                  2
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg          176.566
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax          226.234
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin          136.789
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           23.3921
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.0135253
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.0259167
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  -----------
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      490.0 (100.0%)
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 482.1 (98.4%)
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 6.9 (1.4%)
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.2%)
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 3
+06-17 14:23:42 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 14:23:51 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  -----------
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                  3
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg          204.626
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax          267.966
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin          147.166
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           39.2235
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.0103671
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.0172656
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  -----------
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      491.6 (100.0%)
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 481.1 (97.9%)
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 9.5 (1.9%)
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.2%)
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 4
+06-17 14:31:54 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 14:32:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  -----------
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                  4
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg          278.619
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax          320.708
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin          210.127
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           34.6474
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.0109565
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.0136011
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  -----------
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      491.4 (100.0%)
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 478.7 (97.4%)
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 11.7 (2.4%)
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.2%)
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 5
+06-17 14:40:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 14:40:19 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  -----------
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                  5
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg          278.477
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax          335.672
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin          216.655
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           32.301
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.0098208
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.0131345
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  -----------
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      491.1 (100.0%)
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 476.2 (97.0%)
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 14.0 (2.8%)
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.2%)
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 6
+06-17 14:48:16 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 14:48:31 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ------------
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                  6
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg          285.577
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax          330.708
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin          204.04
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           36.8769
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.00919364
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.0103814
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ------------
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      492.8 (100.0%)
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 476.4 (96.7%)
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 15.4 (3.1%)
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.2%)
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 7
+06-17 14:56:29 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 14:56:47 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ------------
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                  7
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg          305.421
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax          366.515
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin          232.72
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           38.2584
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.00654883
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.00875446
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ------------
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      495.4 (100.0%)
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 476.0 (96.1%)
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 18.5 (3.7%)
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.2%)
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 8
+06-17 15:04:44 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 15:05:05 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ------------
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                  8
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg          364.904
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax          418.975
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin          320.2
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           32.3189
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.00716836
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.00680112
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ------------
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      499.2 (100.0%)
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 477.7 (95.7%)
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 20.6 (4.1%)
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.2%)
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 9
+06-17 15:13:03 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 15:13:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ------------
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                  9
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg          369.274
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax          475.018
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin          286.835
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           52.4035
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.00798538
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.00712792
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ------------
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      502.1 (100.0%)
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 478.2 (95.3%)
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 22.9 (4.6%)
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.2%)
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Iteration 10
+06-17 15:21:26 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Training policy...
+06-17 15:21:51 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Gathering rollouts...
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Appending dataset...
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ------------
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 INFO     Itr                 10
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnAvg          336.763
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMax          401.354
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnMin          278.666
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 INFO     ReturnStd           39.0715
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossFinal    0.00564078
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 INFO     TrainingLossStart    0.00596048
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 INFO     -----------------  ------------
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : total      504.7 (100.0%)
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : get action 478.5 (94.8%)
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : train policy 25.2 (5.0%)
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : env step   0.8 (0.1%)
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    : other      0.2 (0.0%)
+06-17 15:29:50 HalfCheetah_q3_17-06-2020_13-59-11 DEBUG    

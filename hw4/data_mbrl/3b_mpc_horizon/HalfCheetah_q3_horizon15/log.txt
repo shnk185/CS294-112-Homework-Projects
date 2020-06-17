@@ -1,0 +1,234 @@
+06-17 05:23:22 HalfCheetah_q3_horizon15 INFO     Gathering random dataset
+06-17 05:23:22 HalfCheetah_q3_horizon15 INFO     Creating policy
+06-17 05:23:23 HalfCheetah_q3_horizon15 INFO     Iteration -1
+06-17 05:23:23 HalfCheetah_q3_horizon15 INFO     ---------  ---------
+06-17 05:23:23 HalfCheetah_q3_horizon15 INFO     Itr          -1
+06-17 05:23:23 HalfCheetah_q3_horizon15 INFO     ReturnAvg  -158.664
+06-17 05:23:23 HalfCheetah_q3_horizon15 INFO     ReturnMax   -99.211
+06-17 05:23:23 HalfCheetah_q3_horizon15 INFO     ReturnMin  -211.141
+06-17 05:23:23 HalfCheetah_q3_horizon15 INFO     ReturnStd    26.8183
+06-17 05:23:23 HalfCheetah_q3_horizon15 INFO     ---------  ---------
+06-17 05:23:23 HalfCheetah_q3_horizon15 DEBUG    
+06-17 05:23:23 HalfCheetah_q3_horizon15 DEBUG    : total      0.0 (100.0%)
+06-17 05:23:23 HalfCheetah_q3_horizon15 DEBUG    : other      0.0 (100.0%)
+06-17 05:23:23 HalfCheetah_q3_horizon15 DEBUG    
+06-17 05:23:23 HalfCheetah_q3_horizon15 INFO     Iteration 0
+06-17 05:23:23 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 05:23:25 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     -----------------  -----------
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     Itr                  0
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     ReturnAvg          -42.3396
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     ReturnMax           -3.9018
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     ReturnMin          -74.7049
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     ReturnStd           25.032
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.0288287
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    1.08316
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     -----------------  -----------
+06-17 05:31:44 HalfCheetah_q3_horizon15 DEBUG    
+06-17 05:31:44 HalfCheetah_q3_horizon15 DEBUG    : total      500.8 (100.0%)
+06-17 05:31:44 HalfCheetah_q3_horizon15 DEBUG    : get action 497.6 (99.3%)
+06-17 05:31:44 HalfCheetah_q3_horizon15 DEBUG    : train policy 2.2 (0.4%)
+06-17 05:31:44 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 05:31:44 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 05:31:44 HalfCheetah_q3_horizon15 DEBUG    
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     Iteration 1
+06-17 05:31:44 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 05:31:49 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     -----------------  -----------
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     Itr                  1
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     ReturnAvg           87.3434
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     ReturnMax          117.782
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     ReturnMin           57.4245
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     ReturnStd           15.3102
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.0151831
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    0.0405187
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     -----------------  -----------
+06-17 05:40:06 HalfCheetah_q3_horizon15 DEBUG    
+06-17 05:40:06 HalfCheetah_q3_horizon15 DEBUG    : total      502.3 (100.0%)
+06-17 05:40:06 HalfCheetah_q3_horizon15 DEBUG    : get action 496.7 (98.9%)
+06-17 05:40:06 HalfCheetah_q3_horizon15 DEBUG    : train policy 4.6 (0.9%)
+06-17 05:40:06 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 05:40:06 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 05:40:06 HalfCheetah_q3_horizon15 DEBUG    
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     Iteration 2
+06-17 05:40:06 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 05:40:13 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     -----------------  -----------
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     Itr                  2
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     ReturnAvg          158.937
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     ReturnMax          209.443
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     ReturnMin          114.045
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     ReturnStd           32.0428
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.0120002
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    0.0230751
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     -----------------  -----------
+06-17 05:48:31 HalfCheetah_q3_horizon15 DEBUG    
+06-17 05:48:31 HalfCheetah_q3_horizon15 DEBUG    : total      504.9 (100.0%)
+06-17 05:48:31 HalfCheetah_q3_horizon15 DEBUG    : get action 496.7 (98.4%)
+06-17 05:48:31 HalfCheetah_q3_horizon15 DEBUG    : train policy 7.2 (1.4%)
+06-17 05:48:31 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 05:48:31 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 05:48:31 HalfCheetah_q3_horizon15 DEBUG    
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     Iteration 3
+06-17 05:48:31 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 05:48:40 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     -----------------  -----------
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     Itr                  3
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     ReturnAvg          173.397
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     ReturnMax          205.513
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     ReturnMin          134.017
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     ReturnStd           21.2018
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.0144403
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    0.0161786
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     -----------------  -----------
+06-17 05:57:00 HalfCheetah_q3_horizon15 DEBUG    
+06-17 05:57:00 HalfCheetah_q3_horizon15 DEBUG    : total      508.9 (100.0%)
+06-17 05:57:00 HalfCheetah_q3_horizon15 DEBUG    : get action 498.6 (98.0%)
+06-17 05:57:00 HalfCheetah_q3_horizon15 DEBUG    : train policy 9.3 (1.8%)
+06-17 05:57:00 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 05:57:00 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 05:57:00 HalfCheetah_q3_horizon15 DEBUG    
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     Iteration 4
+06-17 05:57:00 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 05:57:12 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     Itr                  4
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     ReturnAvg          265.9
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     ReturnMax          315.266
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     ReturnMin          199.696
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     ReturnStd           37.939
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.00880253
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    0.013118
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:05:34 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:05:34 HalfCheetah_q3_horizon15 DEBUG    : total      513.6 (100.0%)
+06-17 06:05:34 HalfCheetah_q3_horizon15 DEBUG    : get action 500.9 (97.5%)
+06-17 06:05:34 HalfCheetah_q3_horizon15 DEBUG    : train policy 11.7 (2.3%)
+06-17 06:05:34 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 06:05:34 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 06:05:34 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     Iteration 5
+06-17 06:05:34 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 06:05:48 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     Itr                  5
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     ReturnAvg          264.787
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     ReturnMax          326.175
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     ReturnMin          213.68
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     ReturnStd           38.3001
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.00786262
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    0.0120774
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:14:12 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:14:12 HalfCheetah_q3_horizon15 DEBUG    : total      518.5 (100.0%)
+06-17 06:14:12 HalfCheetah_q3_horizon15 DEBUG    : get action 502.9 (97.0%)
+06-17 06:14:12 HalfCheetah_q3_horizon15 DEBUG    : train policy 14.7 (2.8%)
+06-17 06:14:12 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 06:14:12 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 06:14:12 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     Iteration 6
+06-17 06:14:12 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 06:14:29 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     Itr                  6
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     ReturnAvg          293.724
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     ReturnMax          349.94
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     ReturnMin          228.012
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     ReturnStd           36.7794
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.00843917
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    0.00768782
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:22:52 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:22:52 HalfCheetah_q3_horizon15 DEBUG    : total      520.1 (100.0%)
+06-17 06:22:52 HalfCheetah_q3_horizon15 DEBUG    : get action 501.9 (96.5%)
+06-17 06:22:52 HalfCheetah_q3_horizon15 DEBUG    : train policy 17.2 (3.3%)
+06-17 06:22:52 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 06:22:52 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 06:22:52 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     Iteration 7
+06-17 06:22:52 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 06:23:12 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     Itr                  7
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     ReturnAvg          295.934
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     ReturnMax          391.212
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     ReturnMin          236.96
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     ReturnStd           39.3597
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.00579246
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    0.00677781
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:31:32 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:31:32 HalfCheetah_q3_horizon15 DEBUG    : total      519.6 (100.0%)
+06-17 06:31:32 HalfCheetah_q3_horizon15 DEBUG    : get action 499.1 (96.1%)
+06-17 06:31:32 HalfCheetah_q3_horizon15 DEBUG    : train policy 19.5 (3.8%)
+06-17 06:31:32 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 06:31:32 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 06:31:32 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     Iteration 8
+06-17 06:31:32 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 06:31:54 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     Itr                  8
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     ReturnAvg          328.3
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     ReturnMax          381.47
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     ReturnMin          269.854
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     ReturnStd           29.7769
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.00681174
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    0.00595776
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:40:16 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:40:16 HalfCheetah_q3_horizon15 DEBUG    : total      523.9 (100.0%)
+06-17 06:40:16 HalfCheetah_q3_horizon15 DEBUG    : get action 501.3 (95.7%)
+06-17 06:40:16 HalfCheetah_q3_horizon15 DEBUG    : train policy 21.7 (4.1%)
+06-17 06:40:16 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 06:40:16 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 06:40:16 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     Iteration 9
+06-17 06:40:16 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 06:40:40 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     Itr                  9
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     ReturnAvg          291.785
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     ReturnMax          332.907
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     ReturnMin          237.851
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     ReturnStd           26.6093
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.00558794
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    0.00613468
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:49:02 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:49:02 HalfCheetah_q3_horizon15 DEBUG    : total      525.6 (100.0%)
+06-17 06:49:02 HalfCheetah_q3_horizon15 DEBUG    : get action 500.7 (95.3%)
+06-17 06:49:02 HalfCheetah_q3_horizon15 DEBUG    : train policy 23.9 (4.5%)
+06-17 06:49:02 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 06:49:02 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 06:49:02 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     Iteration 10
+06-17 06:49:02 HalfCheetah_q3_horizon15 INFO     Training policy...
+06-17 06:49:28 HalfCheetah_q3_horizon15 INFO     Gathering rollouts...
+06-17 06:57:52 HalfCheetah_q3_horizon15 INFO     Appending dataset...
+06-17 06:57:52 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:57:52 HalfCheetah_q3_horizon15 INFO     Itr                 10
+06-17 06:57:52 HalfCheetah_q3_horizon15 INFO     ReturnAvg          308.957
+06-17 06:57:52 HalfCheetah_q3_horizon15 INFO     ReturnMax          401.276
+06-17 06:57:52 HalfCheetah_q3_horizon15 INFO     ReturnMin          233.356
+06-17 06:57:52 HalfCheetah_q3_horizon15 INFO     ReturnStd           61.5485
+06-17 06:57:52 HalfCheetah_q3_horizon15 INFO     TrainingLossFinal    0.00578688
+06-17 06:57:52 HalfCheetah_q3_horizon15 INFO     TrainingLossStart    0.00546638
+06-17 06:57:52 HalfCheetah_q3_horizon15 INFO     -----------------  ------------
+06-17 06:57:52 HalfCheetah_q3_horizon15 DEBUG    
+06-17 06:57:52 HalfCheetah_q3_horizon15 DEBUG    : total      530.1 (100.0%)
+06-17 06:57:52 HalfCheetah_q3_horizon15 DEBUG    : get action 502.5 (94.8%)
+06-17 06:57:52 HalfCheetah_q3_horizon15 DEBUG    : train policy 26.6 (5.0%)
+06-17 06:57:52 HalfCheetah_q3_horizon15 DEBUG    : env step   0.8 (0.2%)
+06-17 06:57:52 HalfCheetah_q3_horizon15 DEBUG    : other      0.2 (0.0%)
+06-17 06:57:52 HalfCheetah_q3_horizon15 DEBUG    

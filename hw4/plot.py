@@ -13,7 +13,7 @@ args = parser.parse_args()
 
 f, ax = plt.subplots(1, 1)
 for i, exp in enumerate(args.exps):
-    log_fname = os.path.join('data', exp, 'log.csv')
+    log_fname = os.path.join('data_mbrl/3b_nn_layers/', exp, 'log.csv')
     csv = pandas.read_csv(log_fname)
 
     color = cm.viridis(i / float(len(args.exps)))
