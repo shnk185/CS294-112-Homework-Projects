@@ -38,7 +38,7 @@ class ModelBasedRL(object):
         num_random_action_selection: length of random sequence to evaluate with
                                     model
         nn_layers: number of layers in nn
-        optimization method:
+        optimization method: optimization method to use (Random / Cross Entropy)
         """
         # save env and max rollout length
         self._env = env
