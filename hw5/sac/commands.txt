@@ -1,0 +1,1 @@
+py3 train_mujoco.py --env_name HalfCheetah-2 --exp_name reinf -e 3

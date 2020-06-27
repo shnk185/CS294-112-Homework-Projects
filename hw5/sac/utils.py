@@ -30,8 +30,16 @@ class Logger:
 
 
 class ReplayPool:
+    """
+    Stores multiple fields in buffer, where fields are flexible in name,
+    datatype and dimension. Ability to add samples, sample random batches
+    from pool and return stats
+    """
     def __init__(self, max_size, fields):
         """
+        Set max size, field dict and field names, add field buffers,
+        and set initial pointer location and size
+
         Args:
         max_size: maximum number of samples to store in pool
         fields: dict having shape and dtype of obs, next_obs, ac, rew, terminal
@@ -85,6 +93,7 @@ class ReplayPool:
             setattr(self, field_name, initializer(field_shape))
 
     def _advance(self, count=1):
+        """ Advances pointer and buffer size according to number of samples """
         # increment overwite location by number of samples and modulo it
         # so that overwrite index not exceed max size
         self._pointer = (self._pointer + count) % self._max_size
@@ -94,10 +103,15 @@ class ReplayPool:
         self._size = min(self._size + count, self._max_size)
 
     def add_sample(self, **kwargs):
+        """ Driver function for add_samples when a single sample is added """
         # adds a single sample
         self.add_samples(1, **kwargs)
 
     def add_samples(self, num_samples=1, **kwargs):
+        """
+        Adds data supplied as a dict in keyword args to pool, and advances
+        pointer location and buffer size using _advance
+        """
         # iterate over all fields stored in pool
         for field_name in self.field_names:
             # get indexes to store the data in, by generating a sequence
@@ -116,6 +130,7 @@ class ReplayPool:
         self._advance(num_samples)
 
     def random_indices(self, batch_size):
+        """ Returns random indices between zero and size of buffer """
         # return empty list if current size of pool is zero
         if self._size == 0: return []
         # else return batch size number of random integers between zero and
@@ -123,12 +138,27 @@ class ReplayPool:
         return np.random.randint(0, self._size, batch_size)
 
     def random_batch(self, batch_size, field_name_filter=None):
+        """
+        Generates a random batch of samples from buffer
+
+        Args:
+        batch_size: size of batch to generate
+        field_name_filter: bool dict to mask fields
+        """
         # get batch number of random indices
         random_indices = self.random_indices(batch_size)
         # return a dict containing sampled data for random indices as a dict
         return self.batch_by_indices(random_indices, field_name_filter)
 
     def batch_by_indices(self, indices, field_name_filter=None):
+        """
+        Given indices, retrieves data from buffer in form of  a dict
+        of form field_name: [no_of_indices, data_point]
+
+        Args:
+        indices: indices to retrieve
+        fielf_name_filter: bool dict to mask fields (set to false to not get)
+        """
         # get list of field names with which pool was initialized
         field_names = self.field_names
 
@@ -147,13 +177,26 @@ class ReplayPool:
         }
 
     def get_statistics(self):
+        """ Returns pool size as a dict """
         return {
             'PoolSize': self._size,
         }
 
 
 class SimpleReplayPool(ReplayPool):
+    """
+    Utilizes ReplayPool as parent to create a pool that is customized to
+    the gym environment training is being done for
+    """
     def __init__(self, observation_shape, action_shape, *args, **kwargs):
+        """
+        Creates a fields dict which contains datatype and shape for each
+        field to be stored in buffer, then uses it to init parent class
+
+        Args:
+        observation_shape: observation dims
+        action_shape: ac dims
+        """
         # save observation and action shape as attributes
         self._observation_shape = observation_shape
         self._action_shape = action_shape
@@ -199,8 +242,18 @@ class SimpleReplayPool(ReplayPool):
 
 
 class Sampler(object):
+    """
+    Has access to env, policy and pool. Initializes pool using random policy
+    to get steps. Functionality to change policy, sample from simulator using
+    saved or custom policy, get random batches using random batch method of
+    pool and terminate
+    """
     def __init__(self, max_episode_length, prefill_steps):
-        # save max episode length and prefill steps as class attributes
+        """
+        Saves max episode length allowed and number of random steps to fill pool
+        also sets env, policy and pool to None
+        """
+        # save max episode length and prefill steps
         self._max_episode_length = max_episode_length
         self._prefill_steps = prefill_steps
 
@@ -210,6 +263,10 @@ class Sampler(object):
         self.pool = None
 
     def initialize(self, env, policy, pool):
+        """
+        Used to set env, policy and pool to use for sampler,
+        and adds self._prefill_steps number of random transitions to pool
+        """
         # save env, policy object and pool object in sampler
         self.env = env
         self.policy = policy
@@ -234,12 +291,21 @@ class Sampler(object):
             self.sample(uniform_exploration_policy)
 
     def set_policy(self, policy):
+        """
+        Used to set policy being used by sampler
+        """
         self.policy = policy
 
     def sample(self):
         raise NotImplementedError
 
     def random_batch(self, batch_size):
+        """
+        Returns random batch of transitions from pool being used by sampler
+
+        Args:
+        batch_size: Number of random datapoints to retrieve from pool
+        """
         return self.pool.random_batch(batch_size)
 
     def terminate(self):
@@ -247,14 +313,21 @@ class Sampler(object):
 
 
 class SimpleSampler(Sampler):
+    """
+    Maintains statistics of policy runs, runs the policy in simulator
+    and adds samples to pool, and returns statistics of training till now
+    """
     def __init__(self, **kwargs):
+        """
+        Sets statistics to their initial values and current obs to None
+        """
         # TODO: init parent class?
         super(SimpleSampler, self).__init__(**kwargs)
 
         # set episode length, return and last episode return to zero
         self._episode_length = 0
         self._episode_return = 0
-        self._last_episode_return = 0
+        self._last_episode_return = 0 # return of last complete sampled episode
 
         # set max episode return got till now to -inf
         self._max_episode_return = -np.inf
@@ -268,6 +341,10 @@ class SimpleSampler(Sampler):
 
 
     def sample(self, policy=None):
+        """
+        Sample a single step from the simulator using supplied policy or
+        policy being used by sampler
+        """
         # use supplied policy if given, else use policy supplied to
         # Sampler.initialize
         policy = self.policy if policy is None else policy

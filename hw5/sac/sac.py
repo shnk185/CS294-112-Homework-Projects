@@ -38,8 +38,19 @@ class SAC:
         # TODO: what is this?
         self._training_ops = []
 
+        if self._reparameterize:
+            print('#debug reparameterize mode!')
+        else:
+            print('#debug reinforce mode!')
+
     def build(self, env, policy, q_function, q_function2, value_function,
               target_value_function):
+        """
+        Creates placeholder for inputs in graph, defines policy, q fn and value
+        fn losses using these placeholders and their train ops, defines op for
+        polyak style update of target value function using source and
+        initializes all global variables in graph
+        """
 
         # create placeholders by feeding in the environment object
         self._create_placeholders(env)
@@ -113,6 +124,7 @@ class SAC:
         tf.get_default_session().run(tf.global_variables_initializer())
 
     def _create_placeholders(self, env):
+        """ Creates placeholders for inputs in graph """
         # get the observation and action space dims from environment object
         observation_dim = env.observation_space.shape[0]
         action_dim = env.action_space.shape[0]
@@ -136,33 +148,90 @@ class SAC:
         # create a placeholder for terminal status of dims [bs, ]
         self._terminals_ph = tf.placeholder(tf.float32, shape=(None, ),
                                             name='terminals',)
+    def _separate_action_logprob(self, combined_action_log_prob):
+        """
+        Separates the last column from a 2d input and creates a 1d vector of it
+        """
+        splits = tf.split(combined_action_log_prob, num_or_size_splits=[-1,1],
+                        axis=1)
+        return splits[0], tf.transpose(splits[1])[0]
 
     def _policy_loss_for(self, policy, q_function, q_function2, value_function):
-        # Implement reparameterize loss here
+        """ Implement policy loss of both kind, reparameterize and reinforce """
+        # Implement REINFORCE loss here
         if not self._reparameterize:
             ### Problem 1.3.A
             ### YOUR CODE HERE
-            raise NotImplementedError
-        # Implement REINFORCE loss here
+            if q_function2 is None:
+                actions, logprob = self._separate_action_logprob(policy(
+                                    self._observations_ph))
+                q_values = q_function([self._observations_ph, actions])
+                targets = tf.stop_gradient(self._alpha * (logprob - q_values)) #+ baseline)
+                return tf.reduce_mean(logprob * targets)
+            else:
+                actions, logprob = self._separate_action_logprob(policy(self._observations_ph))
+                q_values1 = q_function([self._observations_ph, actions])
+                q_values2 = q_function2([self._observations_ph, actions])
+                q_value_corr = tf.reduce_min(tf.concat([q_values1, q_values2], axis=1), axis=1)
+                targets = tf.stop_gradient(self._alpha * (logprob - q_value_corr)) #+ baseline)
+                return tf.reduce_mean(logprob * targets)
+            #raise NotImplementedError
+        # Implement reparameterize loss here
         else:
             ### Problem 1.3.B
             ### YOUR CODE HERE
-            raise NotImplementedError
+            if q_function2 is None:
+                actions, logprob= self._separate_action_logprob(policy(self._observations_ph))
+                q_values = q_function([self._observations_ph, actions])
+                return tf.reduce_mean(self._alpha * logprob - q_values)
+            else:
+                actions, logprob = self._separate_action_logprob(policy(self._observations_ph))
+                q_values1 = q_function([self._observations_ph, actions])
+                q_values2 = q_function2([self._observations_ph, actions])
+                q_value_corr = tf.reduce_min(tf.concat([q_values1, q_values2], axis=1), axis=1)
+                return tf.reduce_mean(self._alpha * logprob - q_value_corr)
+            #raise NotImplementedError
 
     def _value_function_loss_for(self, policy, q_function, q_function2, value_function):
+        """ Implements value fn loss """
         # Implement value function loss here
         ### Problem 1.2.A
         ### YOUR CODE HERE
-        raise NotImplementedError
+        if q_function2 is None:
+            state_values = value_function(self._observations_ph)
+            actions, logprob = self._separate_action_logprob(policy(self._observations_ph))
+            q_values = q_function([self._observations_ph, actions])
+            targets = q_values - (self._alpha * logprob)
+            return tf.losses.mean_squared_error(state_values, targets)
+        else:
+            state_values = value_function(self._observations_ph)
+            actions, logprob = self._separate_action_logprob(policy(self._observations_ph))
+            q_values1 = q_function([self._observations_ph, actions])
+            q_values2 = q_function2([self._observations_ph, actions])
+            q_value_corr = tf.reduce_min(tf.concat([q_values1, q_values2], axis=1), axis=1)
+            targets = q_value_corr - (self._alpha * logprob)
+            return tf.losses.mean_squared_error(state_values, targets)
+        #raise NotImplementedError
 
     def _q_function_loss_for(self, q_function, target_value_function):
+        """ Implements q fn loss """
         # Implement q value function loss here
         ### Problem 1.1.A
         ### YOUR CODE HERE
-        raise NotImplementedError
+        q_values = q_function([self._observations_ph, self._actions_ph])
+        state_values = target_value_function(self._next_observations_ph)
+        targets = self._discount * (state_values * (1- self._terminals_ph)) +\
+                    self._rewards_ph
+
+        # TODO: hope that no need to stop grad here
+        return tf.losses.mean_squared_error(q_values, targets)
+
 
     def _create_target_update(self, source, target):
-        """Create tensorflow operations for updating target value function."""
+        """
+        Creates tensorflow operations for updating target value function
+        using polyak style assign ops
+        """
         # returns list of polyak style assign ops to update target using source
         return [
             tf.assign(target, (1 - self._tau) * target + self._tau * source)

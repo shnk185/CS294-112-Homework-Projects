@@ -13,6 +13,15 @@ import utils
 from multiprocessing import Process
 
 def train_SAC(env_name, exp_name, seed, logdir):
+    """
+    Trains sac algorithm after creating all required graph components
+    Args:
+    env_name: name of gym environment to create
+    exp_name: name of experiment (used in logging)
+    seed: random seed used
+    logdir: directory to save logs in
+    """
+
     # temperature to use, specifies multiplier of entropy in objective
     # note: lower temperature for ant and humanoid, maybe because they are
     # harder to train when actions are more random
@@ -29,11 +38,11 @@ def train_SAC(env_name, exp_name, seed, logdir):
         'alpha': alpha, # temperature
         'batch_size': 256, # batch size used to estimate expectations
         'discount': 0.99, # discount used in target
-        'learning_rate': 1e-3, # learning rate TODO: for what?
+        'learning_rate': 1e-3, # learning rate for value and q fn, and policy
         'reparameterize': False, # whether to use reinforce of reparam
         # this is polyak parameter, this much of new is leaked to old
         'tau': 0.01,
-        'epoch_length': 1000, # TODO: what is this?
+        'epoch_length': 1000, # number of timesteps to sample per epoch
         'n_epochs': 500, # number of epochs of training
         'two_qf': False, # whether to use 2 q functions
     }
@@ -42,6 +51,7 @@ def train_SAC(env_name, exp_name, seed, logdir):
     sampler_params = {
         # sampler won't collect trajectories longer than this
         'max_episode_length': 1000,
+
         # pool is filled with these number of data points collected by running
         # a random uniform policy
         # note: this is equal to size of maximum trajectory length allowed
@@ -201,7 +211,7 @@ def main():
 
     processes = []
 
-    for e in range(args.n_experiments):
+    for e in range(1):#args.n_experiments):
         seed = args.seed + 10*e
         print('Running experiment with seed %d'%seed)
 
