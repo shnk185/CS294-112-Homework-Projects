@@ -110,9 +110,9 @@ def train_SAC(env_name, exp_name, seed, logdir):
     # get an object of simple replaypool class by feeding in observation space
     # shape, action space shape, and replay pool parameters
     replay_pool = utils.SimpleReplayPool(
-        observation_shape=env.observation_space.shape,
-        action_shape=env.action_space.shape,
-        **replay_pool_params)
+                                observation_shape=env.observation_space.shape,
+                                action_shape=env.action_space.shape,
+                                **replay_pool_params)
 
     # get an object of QFunction class by feeding in the name and q function
     # parameters which contains hidden layer sizes
@@ -121,29 +121,28 @@ def train_SAC(env_name, exp_name, seed, logdir):
     # if two_qf specified in algorithm params, set q function2 to another
     # instance of QFunction class, else set it to None
     if algorithm_params.get('two_qf', False):
-        print('#debug single q mode!')
+        print('#debug double q mode!')
         q_function2 = nn.QFunction(name='q_function2', **q_function_params)
     else:
-        print('#debug double q mode!')
+        print('#debug single q mode!')
         q_function2 = None
 
     # get an object of value function class by feeding in the name and
     # value fn parameters which contains hidden layer sizes
-    value_function = nn.ValueFunction(
-        name='value_function', **value_function_params)
+    value_function = nn.ValueFunction(name='value_function',
+                                        **value_function_params)
 
     # get another object of value function class (for target value) by feeding
     # in the name and value fn parameters which contains hidden layer sizes
-    target_value_function = nn.ValueFunction(
-        name='target_value_function', **value_function_params)
+    target_value_function = nn.ValueFunction(name='target_value_function',
+                                            **value_function_params)
 
     # get an instance of GaussianPolicy by feeding in action dims,
     # reparameterize bool from algorithm params and policy params
     # which contains hidden layer sizes
-    policy = nn.GaussianPolicy(
-        action_dim=env.action_space.shape[0],
-        reparameterize=algorithm_params['reparameterize'],
-        **policy_params)
+    policy = nn.GaussianPolicy(action_dim=env.action_space.shape[0],
+                            reparameterize=algorithm_params['reparameterize'],
+                            **policy_params)
 
     # initialize sampler object by feeding in env, policy object and replay pool
     # object, this will save all three in sampler and sample prefill steps no
@@ -163,13 +162,12 @@ def train_SAC(env_name, exp_name, seed, logdir):
     with tf.Session(config=tf_config):
         # build sac by feeding in gym env, policy object, both q function
         # objects, both value function and target value function objects
-        algorithm.build(
-            env=env,
-            policy=policy,
-            q_function=q_function,
-            q_function2=q_function2,
-            value_function=value_function,
-            target_value_function=target_value_function)
+        algorithm.build(env=env,
+                        policy=policy,
+                        q_function=q_function,
+                        q_function2=q_function2,
+                        value_function=value_function,
+                        target_value_function=target_value_function)
 
         # run sac for n_epochs (each epoch has epoch length timesteps)
         for epoch in algorithm.train(sampler,
@@ -211,6 +209,7 @@ def main():
 
     processes = []
 
+    # CHANGED DEFAULT
     for e in range(1):#args.n_experiments):
         seed = args.seed + 10*e
         print('Running experiment with seed %d'%seed)

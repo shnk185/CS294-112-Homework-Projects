@@ -40,9 +40,9 @@ class QFunction(Network):
         # add hidden layers to inputs
         for hidden_units in self._hidden_layer_sizes:
             x = layers.Dense(hidden_units, activation='relu')(x)
+
         # add output layer
         q_values = layers.Dense(1, activation=None)(x)
-
 
         self._init_graph_network(inputs, q_values)
         super(QFunction, self).build(input_shape)
@@ -114,79 +114,98 @@ class GaussianPolicy(Network):
         for hidden_units in self._hidden_layer_sizes:
             x = layers.Dense(hidden_units, activation='relu')(x)
 
+        # network outputs both the mean and logstd for each observation,
+        # first ac_dim outputs are means, and next ac_dim outputs are logstd
         mean_and_log_std = layers.Dense(self._action_dim * 2, activation=None)(x)
 
         def create_distribution_layer(mean_and_log_std):
-            # get mean and log std by spliiting columns equally
-            #print(mean_and_log_std.get_shape())
+            """
+            Creates a layer that samples action from a multivariate gaussian,
+            squashes the output using tanh, finds logprobability of selected
+            action from the original gaussian and applies squash correction
+            to logprobability
+
+            This layer gives concatenated action, logprobability as output
+
+            Args:
+            mean_and_log_std: concatenated mean and logstd
+            """
+
+            # get mean and log std by splitting columns equally
             mean, log_std = tf.split(mean_and_log_std, num_or_size_splits=2,
                                     axis=1)
 
+            # logstd -> [-20, 2] std -> [2e-9, 7.39]
+            # min is essentially an impulse, and max uniform dist
             log_std = tf.clip_by_value(log_std, -20., 2.)
 
-            # Create a multivariate dist
+            # Create a multivariate gaussian dists using means and stds supplied
+            # for every observation
             distribution = distributions.MultivariateNormalDiag(loc=mean,
                                                     scale_diag=tf.exp(log_std))
 
-            # sample raw actions from the dist
+            # sample raw actions from the dist for
             raw_actions = distribution.sample()
 
             if not self._reparameterize:
                 ### Problem 1.3.A
                 ### YOUR CODE HERE
-                # raise NotImplementedError
-                #TODO: why is this?
-                raw_action = tf.stop_gradient(raw_actions)
+
+                # if using reinforce estimator, actions are treated as constants
+                # and their likelihoods are changed
+                raw_actions = tf.stop_gradient(raw_actions)
 
             # find logprobs from dist, and apply squash correction
             log_probs = distribution.log_prob(raw_actions)
             log_probs -= self._squash_correction(raw_actions)
 
-            print('#debug logprob shape: ', log_probs.get_shape())
-            #exit()
-
             actions = tf.nn.tanh(raw_actions)
 
-            print('#debug actions shape: ', actions.get_shape())
-            #exit()
-            combined_action_log_prob = tf.concat([actions, tf.transpose([log_probs])], axis=1)
+            combined_action_log_prob = tf.concat([actions,
+                                                tf.transpose([log_probs])],
+                                                axis=1)
+
             ### Problem 2.A
             ### YOUR CODE HERE
-            #raise NotImplementedError
             return combined_action_log_prob
-
 
         combined_action_log_prob = layers.Lambda(create_distribution_layer)(
             mean_and_log_std)
-        #print(combined_action_log_prob.get_shape())
 
         self._init_graph_network(inputs=inputs, outputs=combined_action_log_prob)
 
         super(GaussianPolicy, self).build(input_shape)
 
-    def _squash_correction(self, raw_actions):
+    def _squash_correction(self, raw_actions, exact=True):
         """ Applies squash correction to sampled actions """
         ### Problem 2.B
         ### YOUR CODE HERE
-        #raise NotImplementedError
-        return tf.math.reduce_sum(tf.math.log(1-tf.math.square(tf.nn.tanh(
-                                                        raw_actions)) + 1e-8))
+
+        # expand squash correction to be exact (prevent addition of 1e-8 used
+        # to stabilize output of log)
+        if exact:
+            # squash correction formula: mean(log(1- tanh^2(x))) expand
+            # using tanh(x) = (e^(2x)-1)/(e^(2x)+1) and softplus = log(1 + e^x)
+            # to get below formula
+            return tf.reduce_sum(tf.log(4.) + (2. * raw_actions) - \
+                    2. * tf.nn.softplus(2. * raw_actions), axis=1)
+
+        # squash correction that uses small positive number to prevent log from
+        # going to -inf
+        else:
+            return tf.reduce_sum(tf.log(1. - tf.square(tf.tanh(raw_actions)) +\
+                                                                1e-8),axis=1)
 
     def eval(self, observation):
         """
         Retrieves action given the state
         """
         # assert that policy built and only one observation is given
-        # TODO: is built an attribute of keras network class?
         assert self.built and observation.ndim == 1
 
         if self._f is None:
             self._f = keras.backend.function(self.inputs, [self.outputs])
 
         action, = self._f([observation[None]])
-        '''print(type(action))
-        print(action[0][0][:-1])
-        print(action)
-        print(np.squeeze(action)[:-1])'''
 
         return np.squeeze(action)[:-1]

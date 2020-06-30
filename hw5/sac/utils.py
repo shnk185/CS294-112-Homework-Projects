@@ -52,9 +52,8 @@ class ReplayPool:
         self.fields = {}
         self.field_names = []
 
-        # feed in the fields dict to add_fields function
-        # after this, above 2 variables get populated and have buffers for all
-        # fields
+        # feed in the fields dict to add_fields function, after this, above 2
+        # variables get populated and object has array buffers for all fields
         self.add_fields(fields)
 
         # set overwrite location and size to zero
@@ -89,7 +88,7 @@ class ReplayPool:
             initializer = field_attrs.get('initializer', np.zeros)
 
             # do self.field_name = initializer(field_shape)
-            # note: for example, self.observations = np.zeros(field_shape)
+            # note: for example, self.observations = np.zeros(obs_shape)
             setattr(self, field_name, initializer(field_shape))
 
     def _advance(self, count=1):
@@ -123,6 +122,7 @@ class ReplayPool:
 
             # set the values at the indices computed to ones supplied
             # in keyword args for current field name
+            # eg: self.field_name[idxs] = field_data
             getattr(self, field_name)[idx] = kwargs.pop(field_name)
 
         # update overwrite location and pool size according to number of samples
@@ -231,6 +231,8 @@ class SimpleReplayPool(ReplayPool):
             },
             # self.terminals[i] = a terminal was received at time i
             # dict containing empty shape (terminal is scalar) and datatype
+            # TODO: this datatype is bogus here, as np.zeros initializer is used,
+            # which results in float32 values anyway
             'terminals': {
                 'shape': [],
                 'dtype': 'bool'
@@ -343,7 +345,8 @@ class SimpleSampler(Sampler):
     def sample(self, policy=None):
         """
         Sample a single step from the simulator using supplied policy or
-        policy being used by sampler
+        policy being used by sampler. Maintains current obs, return and length
+        so as to maintain continuity within a trajectory
         """
         # use supplied policy if given, else use policy supplied to
         # Sampler.initialize

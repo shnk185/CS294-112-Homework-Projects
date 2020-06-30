@@ -34,10 +34,10 @@ class SAC:
         self._reparameterize = reparameterize
         self._tau = tau
 
-        # create empty list for training ops
-        # TODO: what is this?
+        # create empty list for training ops of all nns
         self._training_ops = []
 
+        # print whether using reinforce estimator or reparameterize
         if self._reparameterize:
             print('#debug reparameterize mode!')
         else:
@@ -148,13 +148,13 @@ class SAC:
         # create a placeholder for terminal status of dims [bs, ]
         self._terminals_ph = tf.placeholder(tf.float32, shape=(None, ),
                                             name='terminals',)
+
     def _separate_action_logprob(self, combined_action_log_prob):
         """
-        Separates the last column from a 2d input and creates a 1d vector of it
+        Separates the last column from a 2d input
         """
-        splits = tf.split(combined_action_log_prob, num_or_size_splits=[-1,1],
-                        axis=1)
-        return splits[0], tf.transpose(splits[1])[0]
+        return tf.split(combined_action_log_prob, num_or_size_splits=[-1,1],
+                                                                    axis=1)
 
     def _policy_loss_for(self, policy, q_function, q_function2, value_function):
         """ Implement policy loss of both kind, reparameterize and reinforce """
@@ -162,70 +162,140 @@ class SAC:
         if not self._reparameterize:
             ### Problem 1.3.A
             ### YOUR CODE HERE
+
+            # get actions and their logprobability for current batch of states
+            # that was sampled from pool
+
+            # note: they arrive concatenated as [bs, ac_dim+ac_logprob]
+            # and are separated using _separate_action_logprob
+            actions, logprob = self._separate_action_logprob(policy(
+                                self._observations_ph))
+            #actions, logprob = policy(self._observations_ph)
+            #logprob = tf.transpose([logprob])
+
+            # get q values of current batch states and actions picked by policy
+            q_values = q_function([self._observations_ph, actions])
+
+            # state values are used as baseline
+            baseline =  value_function(self._observations_ph)
+
+            # for single q function, q value in target is just value of this
             if q_function2 is None:
-                actions, logprob = self._separate_action_logprob(policy(
-                                    self._observations_ph))
-                q_values = q_function([self._observations_ph, actions])
-                targets = tf.stop_gradient(self._alpha * (logprob - q_values)) #+ baseline)
-                return tf.reduce_mean(logprob * targets)
+                # target is alpha * logprob - qvalue + baseline, apply stop grad
+                targets = tf.stop_gradient((self._alpha * logprob) - q_values +\
+                                                                        baseline)
+            # for double q function, q value in target is min of both
             else:
-                actions, logprob = self._separate_action_logprob(policy(self._observations_ph))
-                q_values1 = q_function([self._observations_ph, actions])
+                # get q values from second nn
                 q_values2 = q_function2([self._observations_ph, actions])
-                q_value_corr = tf.reduce_min(tf.concat([q_values1, q_values2], axis=1), axis=1)
-                targets = tf.stop_gradient(self._alpha * (logprob - q_value_corr)) #+ baseline)
-                return tf.reduce_mean(logprob * targets)
-            #raise NotImplementedError
+
+                # get minimum q values across columns, reshape this row vector
+                # back to column vector
+                q_value_corr = tf.reduce_min(tf.concat([q_values, q_values2],
+                                                        axis=1), axis=1)
+                q_value_corr = tf.reshape(q_value_corr, shape=[-1,1])
+
+                # target is alpha * logprob - qvalue_corr + baseline
+                targets = tf.stop_gradient((self._alpha * logprob) -\
+                                            q_value_corr + baseline)
+
+            # loss is mean of elementwise product of logprob and targets
+            return tf.reduce_mean(logprob * targets)
         # Implement reparameterize loss here
         else:
             ### Problem 1.3.B
             ### YOUR CODE HERE
+            # get actions and their logprobability for current batch of states
+            # that was sampled from pool
+            #actions, logprob = policy(self._observations_ph)
+            #logprob = tf.transpose([logprob])
+
+            actions, logprob = self._separate_action_logprob(policy(
+                                                       self._observations_ph))
+            #logprob = tf.transpose([logprob])
+            #actions, logprob = policy(self._observations_ph)
+
+            # get q values of current batch states and actions picked by policy
+            q_values = q_function([self._observations_ph, actions])
+
+            # if single q, loss is alpha * logprob - q values
             if q_function2 is None:
-                actions, logprob= self._separate_action_logprob(policy(self._observations_ph))
-                q_values = q_function([self._observations_ph, actions])
                 return tf.reduce_mean(self._alpha * logprob - q_values)
+
+            # if double q loss is alpha * logprob - min q
             else:
-                actions, logprob = self._separate_action_logprob(policy(self._observations_ph))
-                q_values1 = q_function([self._observations_ph, actions])
+                # get q values from second nn
                 q_values2 = q_function2([self._observations_ph, actions])
-                q_value_corr = tf.reduce_min(tf.concat([q_values1, q_values2], axis=1), axis=1)
+
+                # get minimum q values across columns, reshape this row vector
+                # back to column vector
+                q_value_corr = tf.reduce_min(tf.concat([q_values, q_values2],
+                                                        axis=1), axis=1)
+                q_value_corr = tf.reshape(q_value_corr, shape=[-1,1])
+
                 return tf.reduce_mean(self._alpha * logprob - q_value_corr)
-            #raise NotImplementedError
 
     def _value_function_loss_for(self, policy, q_function, q_function2, value_function):
         """ Implements value fn loss """
         # Implement value function loss here
         ### Problem 1.2.A
         ### YOUR CODE HERE
+
+        # get estimated state values of states sampled from buffer
+        state_values = value_function(self._observations_ph)
+
+        # get action suggested by policy to take on sampled states, and their
+        # logprobabilities
+        #actions, logprob = policy(self._observations_ph)
+
+        actions, logprob = self._separate_action_logprob(policy(
+                                                       self._observations_ph))
+        #logprob = tf.transpose([logprob])
+
+        # get q value of sampled state form buffer and action selected
+        q_values = q_function([self._observations_ph, actions])
+
+        # if single q, target is q_value - alpha * logprob
         if q_function2 is None:
-            state_values = value_function(self._observations_ph)
-            actions, logprob = self._separate_action_logprob(policy(self._observations_ph))
-            q_values = q_function([self._observations_ph, actions])
             targets = q_values - (self._alpha * logprob)
-            return tf.losses.mean_squared_error(state_values, targets)
+
+        # if double q, q value is min of two q networks
         else:
-            state_values = value_function(self._observations_ph)
-            actions, logprob = self._separate_action_logprob(policy(self._observations_ph))
-            q_values1 = q_function([self._observations_ph, actions])
+            # get q values from second nn
             q_values2 = q_function2([self._observations_ph, actions])
-            q_value_corr = tf.reduce_min(tf.concat([q_values1, q_values2], axis=1), axis=1)
+
+            # get minimum q values across columns, reshape this row vector
+            # back to column vector
+            q_value_corr = tf.reduce_min(tf.concat([q_values, q_values2],
+                                                    axis=1), axis=1)
+            q_value_corr = tf.reshape(q_value_corr, shape=[-1,1])
+
+            # target is min q - alpha * logprob
             targets = q_value_corr - (self._alpha * logprob)
-            return tf.losses.mean_squared_error(state_values, targets)
-        #raise NotImplementedError
+
+        # loss is mse of state predictions and target values
+        return tf.losses.mean_squared_error(state_values, targets)
 
     def _q_function_loss_for(self, q_function, target_value_function):
         """ Implements q fn loss """
         # Implement q value function loss here
         ### Problem 1.1.A
         ### YOUR CODE HERE
+
+        # predict q values for states and actions sampled from buffer
         q_values = q_function([self._observations_ph, self._actions_ph])
+
+        # predict value of next states sampled from buffer
         state_values = target_value_function(self._next_observations_ph)
-        targets = self._discount * (state_values * (1- self._terminals_ph)) +\
-                    self._rewards_ph
 
-        # TODO: hope that no need to stop grad here
+        # target is (discount * next state value * terminal status) + reward
+        targets = self._discount * state_values *\
+                        (1 - tf.transpose([self._terminals_ph])) +\
+                        tf.transpose([self._rewards_ph])
+
+        # loss is mse of q value predictions and target values
         return tf.losses.mean_squared_error(q_values, targets)
-
+        
 
     def _create_target_update(self, source, target):
         """
